@@ -110,11 +110,11 @@ export function startSkipped(f){
   if(f.from==="find"){ resumeFind(p,f.asked); return; }
   if(!stillAsked(p)) return;       // the reference has since left its relation open: Review does not offer it (path/review.tsx)
   if(f.from==="debate"){ debateAgain(p); return; }
-  switchTo("practice"); state.retryQ=[p]; state.retryTag="Skipped"; advance();
+  switchTo("practice",true); state.retryQ=[p]; state.retryTag="Skipped"; advance();
   render(); top0();
 }
 /** A pair of Pervasions taken again there (a skipped one, or one from Review on the Path). */
-export function debateAgain(p){ if(!stillAsked(p)) return; switchTo("debate"); state.cur={p,debate:true}; state.ui=freshDebateUi(); state.mode="quiz"; render(); top0(); }
+export function debateAgain(p){ if(!stillAsked(p)) return; switchTo("debate",true); state.cur={p,debate:true}; state.ui=freshDebateUi(); state.mode="quiz"; render(); top0(); }
 export function unskipKey(k){
   const had=state.skips[k]; if(!had) return;
   delete state.skips[k]; render();
