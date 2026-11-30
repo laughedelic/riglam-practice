@@ -236,6 +236,8 @@ test("the mark in the top bar leads to the page and Back to the question as it w
 });
 
 test("a challenge whose questions all have an answer falls behind the top of the page; a pull or a press brings the done ones back, and the next one opens", async ({ page }) => {
+  // the whole life of the timeline in one walk (three loads, four reloads): on a phone in CI it takes 28 to 30 s, at the edge of the default budget
+  test.setTimeout(60_000);
   const calls = await open(page, { version: "c2", doc: set(EARLY, NEXT) });
   await openMenu(page);
   await expect(stop(page)).toHaveAccessibleName("Challenge, new: Sounds");
