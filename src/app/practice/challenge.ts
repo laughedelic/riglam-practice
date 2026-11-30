@@ -27,7 +27,7 @@ import { goTo, setTab } from "../shell/tabs.js";
 import { closeGiven, givenNow, givenShown, openGiven, resumeGiven } from "./given.ts";
 import type { GivenHooks } from "./given.ts";
 import type { DataIndex } from "../../ai-shared/lookup.ts";
-import { challengeQuestion, itemLine, marked, nextItem, normRecords, readChallenges, standing, stationOf, stopSays, storedRecords, waits } from "../../domain/challenge.ts";
+import { challengeQuestion, itemLine, marked, mergedRecord, nextItem, normRecords, readChallenges, standing, stationOf, stopSays, storedRecords, waits } from "../../domain/challenge.ts";
 import type { Challenge, ChallengeOptions, ChallengeRecord, ItemLine, Standing } from "../../domain/challenge.ts";
 
 /** The name of the mode, on the roadmap and wherever it is said. */
@@ -72,10 +72,26 @@ function kept(docs: Challenge[]): Record<string, ChallengeRecord> {
 }
 /** Whether the platform says that the server has no challenges now: an empty set. */
 const noneNow = (raw: unknown): boolean => !!raw && typeof raw === "object" && Array.isArray((raw as { challenges?: unknown }).challenges) && !(raw as { challenges: unknown[] }).challenges.length;
-/** Keeps the records of all the challenges (those of challenges no longer there go). */
-function keep(): void {
+/** Takes in what another window of the app kept of the challenges here (`mergedRecord`). */
+function takeKept(): void {
+  const st = kept(state.chals.map((c) => c.doc));
+  for (const c of state.chals) c.rec = mergedRecord(st[c.doc.id], c.rec);
+}
+/**
+ * Keeps the records of all the challenges (those of challenges no longer there go), with `change` made to the challenge it names. What is stored is read
+ * first, so that a change another window of the app kept meanwhile is not written over (both windows write the same key).
+ */
+function keep(change?: { c: ChallengeNow; to: (r: ChallengeRecord) => ChallengeRecord }): void {
+  takeKept();
+  if (change && state.chals.includes(change.c)) change.c.rec = change.to(change.c.rec);
   const rs = Object.fromEntries(state.chals.map((c) => [c.doc.id, c.rec]));
   try { localStorage.setItem(KEY, JSON.stringify(storedRecords(rs))); } catch { /* not kept: the next visit starts them again */ }
+}
+/** Another window of the app kept the challenges' records: this one takes them in, so that its stop and page say the same. */
+export function challengeKeptElsewhere(key: string | null): void {
+  if ((key !== KEY && key !== null) || !state.chals.length) return;
+  takeKept();
+  if (state.mode !== "loading") render();
 }
 /** The lines of the questions, by their places. */
 function lines(c: ChallengeNow): (ItemLine | null)[] {
@@ -192,6 +208,8 @@ export function setChallenges(raw: unknown): void {
   if (!byId(state.chalOpen)) state.chalOpen = null;
   if (!byId(state.chalFall)) state.chalFall = null;
   state.chalOut = state.chalOut.filter((id) => byId(id));
+  // one that comes while their page is in front is seen there, as when the page opens (`showChallenge`)
+  if (challengePageOn()) for (const c of state.chals) if (!c.rec.seen) c.rec = { ...c.rec, seen: true };
   keep();
   if (state.mode !== "loading") render();
 }
@@ -218,7 +236,7 @@ function ask(c: ChallengeNow, i: number): boolean {
     get sprint() { return c.sprint; },
     onSprint: (on) => { c.sprint = on; },
     // (the answer is kept when it is checked, and again when Claude's check changes it)
-    onChecked: (grade) => { if (here() && c.tries[i] === hooks) { c.rec = marked(c.rec, i, grade); keep(); } },
+    onChecked: (grade) => { if (here() && c.tries[i] === hooks) keep({ c, to: (r) => marked(r, i, grade) }); },
     onNext: () => {
       const k = here() ? nextItem(c.rec, askable(c), i, c.again) : -1;
       if (k >= 0 && ask(c, k)) return;

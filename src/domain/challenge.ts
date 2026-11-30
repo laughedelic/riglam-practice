@@ -401,6 +401,13 @@ export function normRecords(raw: unknown, cs: readonly Challenge[]): Record<stri
   for (const c of cs) { const r = obj(raw) && Object.hasOwn(raw, c.id) ? raw[c.id] : null; out[c.id] = normRecord(obj(r) ? { ...r, id: c.id } : null, c); }
   return out;
 }
+/**
+ * One record of two kept for the same challenge (by two windows of the app on one device): seen where either saw it, and every question either answered,
+ * with the stored mark where both have one. A mark is never taken back, so one the stored record lacks is an answer that was never stored (not kept
+ * the last time), and the stored one is the later where both have it: each window keeps a change by reading what is stored first.
+ */
+export const mergedRecord = (stored: ChallengeRecord, mine: ChallengeRecord): ChallengeRecord =>
+  ({ id: stored.id, seen: stored.seen || mine.seen, marks: { ...mine.marks, ...stored.marks } });
 /** The records as they are stored: by id, without it. */
 export const storedRecords = (rs: Record<string, ChallengeRecord>): Record<string, { seen: boolean; marks: Record<number, ItemMark> }> =>
   Object.fromEntries(Object.entries(rs).map(([id, r]) => [id, { seen: r.seen, marks: r.marks }]));

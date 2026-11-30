@@ -15,7 +15,7 @@ import { startStops } from "./practice/stops.ts";
 import { closeGiven, givenAside, givenLine, givenNow, givenShown, openGiven, resumeGiven } from "./practice/given.ts";
 import { givenQuestion } from "../domain/given.ts";
 import { dailyEnded, dailyOptions, dailyShown, dailyToday, leaveDaily, moreDaily, startDaily } from "./practice/daily.ts";
-import { challengePageOn, challengePast, challengeShown, challengeStop, challengeTimeline, challengeView, loadChallenge, openChallenge, openItem, setChallenges, showChallenge } from "./practice/challenge.ts";
+import { challengeKeptElsewhere, challengePageOn, challengePast, challengeShown, challengeStop, challengeTimeline, challengeView, loadChallenge, openChallenge, openItem, setChallenges, showChallenge } from "./practice/challenge.ts";
 import { watchProgress } from "./practice/progress.ts";
 import { signature } from "../ui/account";
 import { setDefLang } from "./shell/session.js";
@@ -80,6 +80,8 @@ async function bootSteps(platform){
   await loadExamples(platform);
   // the challenges that everyone gets arrive the same way, and change (practice/challenge.ts): the roadmap has their stop while there are any
   if(platform.onChallenge) platform.onChallenge(()=>{ loadChallenge(platform); });
+  // another window of the app on this device kept how its challenges went
+  addEventListener("storage",e=>{ challengeKeptElsewhere(e.key); });
   await loadChallenge(platform);
   await loadKnown(platform);
   try{ state.reports=platform.reports?await platform.reports():null; }catch(e){ state.reports=null; }

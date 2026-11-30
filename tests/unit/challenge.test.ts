@@ -4,7 +4,7 @@
 import { expect, test } from "vitest";
 import { makeIndex } from "../../src/ai-shared";
 import type { DrillData } from "../../src/ai-shared";
-import { CARRIED_LINE_MAX, CARRIED_WORDS_MAX, CHALLENGE_MAX, CHALLENGES_MAX, challengeQuestion, checkChallenge, checkChallenges, dayText, freshRecord, isCarried, itemAnswer, itemLine, marked, markOf, nextItem, normRecord, normRecords, readChallenge, readChallenges, standing, stationOf, stopSays, storedRecords, waits } from "../../src/domain/challenge";
+import { CARRIED_LINE_MAX, CARRIED_WORDS_MAX, CHALLENGE_MAX, CHALLENGES_MAX, challengeQuestion, checkChallenge, checkChallenges, dayText, freshRecord, isCarried, itemAnswer, itemLine, marked, markOf, mergedRecord, nextItem, normRecord, normRecords, readChallenge, readChallenges, standing, stationOf, stopSays, storedRecords, waits } from "../../src/domain/challenge";
 import type { Challenge } from "../../src/domain/challenge";
 import { grade, gradeDebate } from "../../src/domain/grading";
 import { openExamples } from "../../src/domain/known";
@@ -148,6 +148,12 @@ test("each challenge keeps its own record on a device, by its id; a challenge no
   expect(normRecords(null, [later])).toEqual({ [later.id]: freshRecord(later.id) });
   // a record kept the way of one challenge at a time is of none of them
   expect(normRecords({ id: CH.id, seen: true, marks: { 0: "ok" } }, [CH])).toEqual({ [CH.id]: freshRecord(CH.id) });
+});
+
+test("two windows' records of one challenge are taken together: seen where either saw it, every answer of either, and the stored mark where both have one", () => {
+  const stored = { id: CH.id, seen: false, marks: { 0: "ok" as const, 1: "bad" as const } }, mine = { id: CH.id, seen: true, marks: { 1: "ok" as const, 2: "part" as const } };
+  expect(mergedRecord(stored, mine)).toEqual({ id: CH.id, seen: true, marks: { 0: "ok", 1: "bad", 2: "part" } });
+  expect(mergedRecord(freshRecord(CH.id), freshRecord(CH.id))).toEqual(freshRecord(CH.id));
 });
 
 test("a challenge waits until every question this device can ask has an answer, right or not; the stop says new, then how many wait", () => {
