@@ -145,7 +145,10 @@ export function createApp(deps: Deps) {
     const row = await readChallengeRow(env.DB);
     if (row === "failed") return fail("unavailable", "the challenge cannot be read");
     const headers = { "content-type": "application/json", "cache-control": "no-store" };
-    const there = row && usableRow("challenge", row) ? row : null;     // a row that is not a JSON object is no challenge
+    // a row that is there but is not a JSON object was written wrong: the device keeps what it has, as for a database that cannot be read (it would
+    // otherwise be told that there is none, and forget how its challenges went)
+    if (row && !usableRow("challenge", row)) return fail("unavailable", "the challenge row is not a JSON object");
+    const there = row;
     const version = there ? there.at : NO_CHALLENGE;
     if (c.req.query("have") === version) return new Response(JSON.stringify({ version, unchanged: true } satisfies ChallengeResponse), { headers });
     return new Response(`{"version":${JSON.stringify(version)},"challenge":${there ? there.body : "null"}}`, { headers });
