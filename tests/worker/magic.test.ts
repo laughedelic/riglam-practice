@@ -132,7 +132,9 @@ describe("GET /api/course/challenge", () => {
     expect(await json(await challenge(s, right(s), "none"))).toEqual({ version: "none", unchanged: true });
     expect(await json(await challenge(s, right(s), "2026-11-07T18:00:00.000Z")), "a device that kept one is told it is gone").toEqual({ version: "none", challenge: null });
     await put(s, "[1, 2]");
-    expect(await json(await challenge(s, right(s))), "a row that is not a JSON object is no challenge").toEqual({ version: "none", challenge: null });
+    const malformed = await challenge(s, right(s));
+    expect(malformed.status, "a row written wrong is not \"none\": the device keeps what it has").toBe(503);
+    expect((await json(malformed)).error.code).toBe("unavailable");
     await put(s, WRITTEN);
     const refused = await challenge(s, await wrong());
     expect(refused.status).toBe(401);
@@ -140,6 +142,17 @@ describe("GET /api/course/challenge", () => {
     const down = await app().request("/api/course/challenge", { headers: right(s) }, { ...s.env, DB: undefined });
     expect(down.status).toBe(503);
     expect((await json(down)).error.code).toBe("unavailable");
+    // a database that lets the key be checked but fails on the row: the route's own answer, not the gate's
+    const db = s.env.DB!;
+    const failing = new Proxy(db, {
+      get(t, k) {
+        if (k === "prepare") return (sql: string) => { if (sql.includes("course_data")) throw new Error("D1 is down"); return t.prepare(sql); };
+        const v = Reflect.get(t, k); return typeof v === "function" ? v.bind(t) : v;
+      },
+    });
+    const read = await app().request("/api/course/challenge", { headers: right(s) }, { ...s.env, DB: failing });
+    expect(read.status, "the proof was checked").toBe(503);
+    expect((await json(read)).error).toMatchObject({ code: "unavailable", message: expect.stringMatching(/cannot be read/) });
   });
 });
 
