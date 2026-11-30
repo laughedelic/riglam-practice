@@ -2,7 +2,7 @@
 // which waits untouched; Next and Skip ask the one who gave it what comes; its answer is told to the one who gave it. Nothing in the app gives a question yet,
 // so the spec gives them through the test hook, as a mode that does would.
 import { test, expect } from "../../support/test.js";
-import { answerFirst, goTo, openMenu, relOptions, roadmap } from "../../support/page.js";
+import { goTo, openMenu, relOptions, roadmap } from "../../support/page.js";
 
 const station = (page) => page.locator("#stn");
 const choices = (page) => page.locator("#path .chs .crow").filter({ visible: true });
@@ -31,6 +31,20 @@ const give = (page, list) => page.evaluate((qs) => {
   return open();
 }, list);
 
+/** Writes the reference example of each case the relation `rel` fills, after the relation was picked, and checks. */
+async function fillCells(page, rel, ex) {
+  const cells = ["both", "anb", "bna", "nei"].filter((c) => ex[c]), field = page.locator("#cin");
+  for (const c of cells) {
+    if (!(await field.isVisible())) break;
+    await field.fill(ex[c]);
+    if ((await field.getAttribute("enterkeyhint")) === "done") { await field.blur(); break; }
+    await field.press("Enter");
+  }
+  await expect(station(page)).toHaveAccessibleName(/^Check/);
+  await station(page).click();
+  await expect(page.locator(".pvline")).toBeVisible();
+}
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     try { if (localStorage.getItem("rd-stages") === null) localStorage.setItem("rd-stages", "0,1,2,3"); } catch { /* no storage */ }
@@ -52,12 +66,15 @@ test("a given question takes the place of the exercise's own attempt, which come
   expect(await now(page)).toMatchObject({ tab: "practice", shown: true, pair: "colors | shapes", rel: null });
   expect(await page.evaluate(() => window.__t.given.line())).toBe("Question 1 of 2");      // the giver's line is at hand for the screen that draws it
   await expect(choices(page)).toHaveCount(5);
-  // the roadmap goes on showing the exercise's own attempt as waiting; the given question is not kept as the exercise's when the page is put away
+  // the given question, begun (its relation picked), is not kept as the exercise's own when the page is put away
+  const given = await page.evaluate(() => ({ rel: window.__t.cur.p.relation, ex: window.__t.cur.p.ex }));
+  await page.locator(`#path .chs [data-k="${given.rel}"]`).click();
+  await expect(page.locator("#cin")).toBeVisible();
+  expect(await now(page)).toMatchObject({ shown: true, rel: given.rel });
   expect(await page.evaluate(() => { window.dispatchEvent(new Event("pagehide")); return localStorage.getItem("rd-attempt"); })).toBeNull();
 
   // answered and checked: the one who gave it hears the grade, and the Next station is the given question's
-  const refs = await page.evaluate(() => window.__t.cur.p.ex);       // the pair's own reference in each case: examples the page can check by itself
-  await answerFirst(page, { own: true, text: (i, cell) => refs[cell] });
+  await fillCells(page, given.rel, given.ex);       // the pair's own reference in each case: examples the page can check by itself
   await expect.poll(async () => (await now(page)).log).toEqual(["checked 0 ok"]);
   await expect(station(page)).toHaveAccessibleName(/^Next question/);
 
@@ -195,4 +212,24 @@ test("a pair taken again from Review sets the given question under it aside, to 
   expect(await now(page)).toMatchObject({ tab: "practice", shown: false, pair: "round things | wooden things", aside: { ex: "practice", begun: true } });
   expect(await page.evaluate(() => window.__t.given.resume())).toBe(true);
   expect(await now(page)).toMatchObject({ tab: "practice", shown: true, pair: "colors | shapes", rel: "mi" });
+});
+
+test("Thesis first switched on over a given syllogism also reaches the exercise's own syllogism waiting behind it", async ({ page }) => {
+  await goTo(page, "Syllogisms");
+  await expect(choices(page)).toHaveCount(3);
+  await page.evaluate(() => { window.__own = window.__t.cur.c; });
+  expect(await give(page, [{ exercise: "syllogism", subject: "the roundness of a coin", reason: "vis", predicate: "col" }])).toBe(true);
+  expect(await now(page)).toMatchObject({ tab: "syllogism", shown: true, subject: "the roundness of a coin" });
+  await page.getByRole("button", { name: "Practice options" }).click();
+  const sheet = page.getByRole("dialog", { name: "Practice options" });
+  await sheet.getByRole("switch", { name: /^Thesis first/ }).click();
+  await page.getByRole("button", { name: "Close the practice options" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(choices(page), "the given one is asked the new way").toHaveCount(2);
+  // leaving the given one brings the exercise's own back, not answered yet, so it is asked the new way too
+  await page.evaluate(() => window.__t.skipPair());
+  await expect.poll(async () => (await now(page)).shown).toBe(false);
+  expect(await page.evaluate(() => window.__t.cur.c === window.__own), "the exercise's own syllogism").toBe(true);
+  await expect(choices(page)).toHaveCount(2);
+  await expect(choices(page).nth(0)).toContainText("I accept");
 });

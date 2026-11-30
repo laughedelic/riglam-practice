@@ -26,7 +26,7 @@ import type { Stages } from "./stages";
 import { syllogismOf } from "./syllogism";
 import type { Syllogism } from "./syllogism";
 import type { Pair } from "./types";
-import { judgeable, pairOf } from "./universe";
+import { pairOf, settled } from "./universe";
 import type { Clock, PairWords, Rng, Witnesses } from "./universe";
 import { pick } from "./util";
 
@@ -80,7 +80,7 @@ export interface GivenPairOptions extends GivenOptions {
  */
 export function givenPair(ix: DataIndex, a: string, b: string, o: GivenPairOptions = {}): Pair | null {
   if (!asked(ix, a, o) || !asked(ix, b, o)) return null;
-  if (a === b ? ix.CAT[a].kind === "everyday" : !judgeable(ix, a, b)) return null;
+  if (a === b ? ix.CAT[a].kind === "everyday" : !settled(ix, a, b)) return null;
   if (o.stages && pairStage(ix, a, b, o.stages) === null) return null;
   const rng = o.rng ?? Math.random, [na, nb] = negSides({ neg: o.neg }), [wa, wb] = o.labels ?? [];
   if ((wa && !said(ix, a, wa, o)) || (wb && !said(ix, b, wb, o))) return null;
