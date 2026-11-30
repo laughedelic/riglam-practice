@@ -5,7 +5,7 @@ import { CELLS, REL, catByLabel, makeIndex } from "../../src/ai-shared";
 import type { DataIndex, DrillData } from "../../src/ai-shared";
 import { challengeQuestion, checkChallenge, dayText, isCarried, itemAnswer, itemLine } from "../../src/domain/challenge";
 import type { CarriedPair, CarriedSyllogism, Challenge } from "../../src/domain/challenge";
-import { judgeable } from "../../src/domain/universe";
+import { settled } from "../../src/domain/universe";
 
 /** The exercises by the names the app shows. */
 const EXERCISE: Record<string, string> = { practice: "Relations", debate: "Pervasions", find: "Find a pair", syllogism: "Syllogisms", categories: "Categories", instance: "Find an instance" };
@@ -43,10 +43,14 @@ export function challengeReport(data: DrillData, raw: unknown): ChallengeReport 
     body: JSON.stringify(challenge),
   };
 }
-/** The two categories of a carried pair's sides, when the data has both and judges the pair: such a pair is the data's to answer. */
+/**
+ * The two categories of a carried pair's sides, when the data has both and settles the pair: such a pair is the data's to answer. Also two labels of one
+ * course category (colors and hues), which the data asks as a pair of its own; a pair the reference leaves open (`settled`) may carry its answer.
+ */
 function inData(ix: DataIndex, g: CarriedPair): [string, string] | null {
   const a = catByLabel(ix, g.terms[0].many), b = catByLabel(ix, g.terms[1].many);
-  return a && b && a !== b && judgeable(ix, a, b) ? [a, b] : null;
+  if (!a || !b) return null;
+  return (a === b ? ix.CAT[a].kind !== "everyday" : settled(ix, a, b)) ? [a, b] : null;
 }
 const CELL_SAID = { both: "both", anb: "A not B", bna: "B not A", nei: "neither" } as const;
 /** What a carried pair brings, a line for each case: its example, or that it is empty and why; then how one of each side is called. */
