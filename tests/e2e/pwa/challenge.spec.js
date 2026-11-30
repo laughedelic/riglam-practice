@@ -321,7 +321,9 @@ test("a challenge whose questions all have an answer falls behind the top of the
   // a server that cannot say leaves the kept ones in place: the challenges are there offline
   const route = (url) => url.pathname === "/api/course/challenge", down = (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "unavailable" } }) });
   await page.route(route, down);
+  const asked = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/course/challenge");
   await page.reload();
+  expect((await asked).status()).toBe(503);
   await expect(relOptions(page)).toHaveCount(5);
   await openMenu(page);
   await expect(stop(page)).toHaveAccessibleName("Challenge, 1 open");
@@ -595,4 +597,42 @@ test("when the server has no challenges any more their records go too, and one g
   await openMenu(page);
   await expect(stop(page)).toHaveAccessibleName("Challenge, new: Sounds");
   expect(await now(page, NEXT.id)).toMatchObject({ standing: "new", marks: {} });
+});
+
+test("a challenge that comes while their page is in front is seen there: the stop does not call it new afterwards", async ({ page }) => {
+  await open(page, { version: "c1", doc: set(DOC) });
+  await openMenu(page);
+  await stop(page).click();
+  await expect(titles(page)).toHaveText(["Colors and shapes"]);
+  // the platform hears of one more while the page is in front
+  await page.evaluate((raw) => window.__t.challenge.set(raw), set(DOC, NEXT));
+  await expect(titles(page)).toHaveText(["Colors and shapes", "Sounds"]);
+  await page.locator(".tstn").click();
+  await expect(roadmap(page)).toBeVisible();
+  await expect(stop(page)).toHaveAccessibleName("Challenge, 2 open");
+  expect(await page.evaluate((id) => JSON.parse(localStorage.getItem("rd-challenge") || "{}")[id], NEXT.id)).toMatchObject({ seen: true });
+});
+
+test("two windows of the app keep how a challenge went together: neither writes over what the other kept, and each takes in the other's", async ({ page }) => {
+  await open(page, { version: "c1", doc: set(DOC) });
+  await openMenu(page);
+  await expect(stop(page)).toHaveAccessibleName("Challenge, new: Colors and shapes");
+  const stored = () => page.evaluate((id) => JSON.parse(localStorage.getItem("rd-challenge") || "{}")[id], DOC.id);
+  // another window answered the first question (its storage event not heard yet); this one keeps the page's opening, and that answer stays
+  await page.evaluate((id) => localStorage.setItem("rd-challenge", JSON.stringify({ [id]: { seen: true, marks: { 0: "ok" } } })), DOC.id);
+  await stop(page).click();
+  await expect(titles(page)).toHaveText(["Colors and shapes"]);
+  expect(await stored()).toEqual({ seen: true, marks: { 0: "ok" } });
+  expect(await now(page, DOC.id)).toMatchObject({ marks: { 0: "ok" } });
+  // it answers the second one too, and says so: this window takes it in
+  await page.evaluate((id) => {
+    localStorage.setItem("rd-challenge", JSON.stringify({ [id]: { seen: true, marks: { 0: "ok", 1: "bad" } } }));
+    dispatchEvent(new StorageEvent("storage", { key: "rd-challenge" }));
+  }, DOC.id);
+  await expect.poll(async () => (await now(page, DOC.id)).marks).toEqual({ 0: "ok", 1: "bad" });
+  // this window answers the third: all three are kept
+  await page.evaluate(() => window.__t.challenge.ask(window.__t.challenge.all[0].doc.id, 2));
+  await expect(mark(page)).toHaveText("3 of 3");
+  await answerRight(page);
+  await expect.poll(stored).toEqual({ seen: true, marks: { 0: "ok", 1: "bad", 2: "ok" } });
 });
