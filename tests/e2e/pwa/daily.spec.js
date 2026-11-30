@@ -146,6 +146,11 @@ test("answers color the row, one miss of each round comes back, and the last sta
   const under = await now(page);
   await page.keyboard.press("1"); await page.keyboard.press("n"); await page.keyboard.press("s");
   expect(await now(page)).toMatchObject({ ended: true, rel: under.rel, checked: under.checked, pair: under.pair });
+  // nor does Escape, which closes what is open on an attempt (here a note, put on it as a probe)
+  await page.evaluate(() => { window.__t.ui.pop = "probe"; });
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => window.__t.ui.pop)).toBe("probe");
+  await page.evaluate(() => { window.__t.ui.pop = null; });
 
   // one more round: three more questions, on with the count, without a clock; the session is still one of the day's
   await page.getByRole("button", { name: /^one more round$/i }).click();
@@ -438,4 +443,26 @@ test("on a device that stores nothing, a session still hears how an answer went"
   const mine = (await now(page)).marks.split(",")[k];
   expect(["ok", "bad"]).toContain(mine);
   await expect(row(page)).toHaveAccessibleName("Question " + (k + 1) + " of 9 in this session: " + (mine === "ok" ? "right" : "wrong"));
+});
+
+test("pairs skipped lately stay out of a session, as they stay out of the drill", async ({ page }) => {
+  // half of the pairs the learner is asked are skipped
+  const skipped = await page.evaluate(() => {
+    const at = new Date().toISOString(), s = {}, out = [];
+    window.__t.POOL.filter((e) => e.a !== e.b).forEach((e, i) => {
+      if (i % 2) return;
+      const key = "c_" + [e.a, e.b].sort().join("__").replace(/[^A-Za-z0-9]+/g, "_");
+      s[key] = { key, at }; out.push([e.a, e.b].sort().join("|"));
+    });
+    window.__t.skips = s;
+    return out;
+  });
+  expect(skipped.length).toBeGreaterThan(20);
+  for (let i = 0; i < 4; i++) {
+    expect(await page.evaluate(() => window.__t.daily.start())).toBe(true);
+    const pairs = (await rounds(page)).filter((r) => r.kind === "pair").map((r) => r.cats);
+    expect(pairs.length).toBeGreaterThan(0);
+    for (const p of pairs) expect(skipped, p).not.toContain(p);
+    await page.evaluate(() => window.__t.daily.leave());
+  }
 });

@@ -162,8 +162,14 @@ export function sessionSize(mix: readonly SessionExercise[] = SESSION_MIX, round
 /** Whether this is a course term a term round can be about for the learner: one of their stages, and met. */
 const termMet = (cat: Cat, o: Pick<SessionOptions, "stages" | "words">): boolean =>
   cat.kind === "dudra" && !!cat.term && o.stages.includes(catStage(cat)) && !o.words?.unmet?.has(cat.id);
-/** Whether a session of the learner can open with a term round: they have met a course term of their stages (at the first stage there is none). */
-export const sessionTerm = (ix: DataIndex, o: Pick<SessionOptions, "stages" | "words">): boolean => Object.values(ix.CAT).some((cat) => termMet(cat, o));
+/**
+ * Whether a session of the learner can open with a term round: they have met a course term of their stages (at the first stage there is none). Drawn
+ * from what was missed, not one of the categories of a missed pair, which are held for the round on that pair (`termOrder`).
+ */
+export function sessionTerm(ix: DataIndex, o: SessionOptions): boolean {
+  const held = o.from === "missed" ? context(ix, o).missed.held : null;
+  return Object.values(ix.CAT).some((cat) => termMet(cat, o) && !held?.has(cat.id));
+}
 
 /** Whether a step with this grade (of its kept answer: ok, part, bad, pend) was missed, so that it comes back: as Review counts a miss (util.ts, isMiss). */
 export const sessionMiss = (grade: string | null | undefined): boolean => grade === "bad" || grade === "part";
@@ -379,18 +385,25 @@ function termRoundOf(c: Ctx, id: string, max: number): SessionRound | null {
     .map((e) => { const other = e.a === id ? e.b : e.a; return { other, rel: relOfCells(cellsFor(c.ix, id, other)) }; });
   const used = new Set<string>();
   /** A partner with one of the relations that no step has yet, a course term before an everyday category. */
-  const take = (rels: readonly RelKey[]) => {
-    const of = partners.filter((p) => rels.includes(p.rel) && !used.has(p.other)), hit = of.find((p) => c.ix.CAT[p.other].kind === "dudra") ?? of[0];
+  const take = (rels: readonly RelKey[], ok: (other: string) => boolean = () => true) => {
+    const of = partners.filter((p) => rels.includes(p.rel) && !used.has(p.other) && ok(p.other)), hit = of.find((p) => c.ix.CAT[p.other].kind === "dudra") ?? of[0];
     if (hit) used.add(hit.other);
     return hit;
   };
-  // 1 a thing that is one, judged by categories with the term among them
-  const one = c.can.has("categories") && placeStep(c, shuffle(things(c, c.ix.DATA.items.filter((it) => it.c.includes(id)), id, id), c.rng).slice(0, 10), [id]);
-  if (one) steps.push(one.step);
-  // 2 a thing the learner names, together with a term that crosses it or holds it
-  const cross = take(["4"]) ?? take(["3ab", "3ba"]);
+  // 2 (chosen first) a thing the learner names, together with a term that crosses it or that it holds (one that holds it, where there is no other)
+  const all = c.ix.DATA.items.filter((it) => it.c.includes(id)), outside = (other: string) => all.some((it) => !it.c.includes(other));
+  const cross = take(["4"]) ?? take(["3ab", "3ba"], outside) ?? take(["3ab", "3ba"]);
+  // 1 a thing that is one, judged by categories with the term among them: one that is not also of the partner of 2, where the term has such a thing,
+  // so that the thing judged is no answer to the question after it
+  const apart = cross ? all.filter((it) => !it.c.includes(cross.other)) : all;
+  const one = c.can.has("categories") && placeStep(c, shuffle(things(c, apart.length ? apart : all, id, id), c.rng).slice(0, 10), [id]);
   const two = cross && c.can.has("instance") && instanceStep(c, [id, cross.other], name + " again: this time you name the thing.");
-  if (two) steps.push(two);
+  // every thing of the term is of the partner too (the partner holds it): the thing is named first and judged after, as in a pair round (ORDER)
+  if (one && two && !apart.length) steps.push(two, { ...one.step, tie: name + " again: this time the thing is given." });
+  else {
+    if (one) steps.push(one.step);
+    if (two) steps.push(two);
+  }
   // 3 beside what holds it or what it holds
   const up = take(["3ab", "3ba"]);
   const three = up && c.can.has("practice") && pairStep(c, "practice", id, up.other, name + " again, now as one of a pair.");

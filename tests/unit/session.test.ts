@@ -264,7 +264,18 @@ test("the mix and what a session is drawn from, as they are kept", () => {
     expect(zero.rounds.map((t) => t.kind)).toEqual(["pair", "pair"]);
     expect(steps(zero).length).toBe(sessionSize(mix, 2, sessionTerm(ix, { stages: [0] })));
   }
-});
+  // drawn from what was missed, a term held for the round on a missed pair opens no term round: the count says so too
+  // (on the open data: every pair the learner is asked was missed, so every term they met is held)
+  const all = poolAt(real, buildPool(real), upTo(3)).filter((e) => e.a !== e.b);
+  const held: SessionOptions = { stages: upTo(3), mix, from: "missed", missed: all.map((e) => [e.a, e.b]) };
+  expect(sessionTerm(real, { stages: upTo(3), mix })).toBe(true);
+  expect(sessionTerm(real, held)).toBe(false);
+  for (let s = 1; s <= 3; s++) {
+    const plan = planSession(real, { ...held, rng: seeded(s) });
+    expect(plan.rounds.every((t) => t.kind === "pair")).toBe(true);
+    expect(steps(plan).length).toBe(sessionSize(mix, SESSION_ROUNDS, sessionTerm(real, held)));
+  }
+}, 15_000);
 
 test("pairRound: the round is walked by the exercises of the mix, the other of a place stepping in for a place that has none", () => {
   const walk = (mix: SessionExercise[], o: object = {}) => pairRound(ix, "red", "round", { stages: [0], rng: seeded(1), first: "categories", two: "practice", ...o, mix });
@@ -495,3 +506,22 @@ test("on the open data, none of the three replies to a syllogism is rare over th
   // some sixty syllogisms; "I accept" needs a pervasion that holds, which fewer pairs have
   for (const k of Object.keys(said)) expect(said[k], k + " " + JSON.stringify(said)).toBeGreaterThanOrEqual(6);
 });
+
+test("on the open data, the thing a term round judges is no answer to the thing it asks to name after it", () => {
+  let judgedFirst = 0, namedFirst = 0;
+  for (const id of Object.keys(real.CAT).filter((x) => real.CAT[x].kind === "dudra")) for (let seed = 1; seed <= 3; seed++) {
+    const t = termRound(real, id, { stages: ALL, rng: seeded(seed) });
+    if (!t) continue;
+    const kinds = t.steps.map((s) => s.given.exercise), judged = kinds.indexOf("categories"), named = kinds.indexOf("instance");
+    if (judged < 0 || named < 0) continue;
+    const at = id + ", seed " + seed;
+    expect(Math.abs(judged - named), at).toBe(1);
+    if (judged > named) { namedFirst++; continue; }
+    judgedFirst++;
+    const step = t.steps[judged].given as { thing: string }, set = (t.steps[named].given as { cats: readonly string[] }).cats;
+    const thing = real.DATA.items.find((it) => it.n === step.thing)!;
+    expect(set.every((c) => thing.c.includes(c)), at + ": " + step.thing + " is of " + set.join(" and ")).toBe(false);
+  }
+  expect(judgedFirst).toBeGreaterThan(0);
+  expect(namedFirst + judgedFirst).toBeGreaterThan(10);
+}, 15_000);

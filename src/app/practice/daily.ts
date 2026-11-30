@@ -27,6 +27,7 @@ import { setTab } from "../shell/tabs.js";
 import { closeGiven, givenNow, givenShown, openGiven, resumeGiven } from "./given.ts";
 import type { GivenHooks } from "./given.ts";
 import { openNow, unmetNow } from "./stops.ts";
+import { catKey, hiddenKeys } from "./skips.js";
 import type { DataIndex } from "../../ai-shared/lookup.ts";
 import { givenQuestion } from "../../domain/given.ts";
 import { SESSION_EXERCISES, SESSION_MIX_MIN, SESSION_ROUNDS, comeBacks, planSession, sessionFrom, sessionMiss, sessionMisses, sessionMix, sessionSize, sessionTerm, stepKey, roundName } from "../../domain/session.ts";
@@ -121,8 +122,8 @@ export function dailyOptions(): DailyOptions {
   }
   return state.dailyOptions;
 }
-/** What the roadmap says under the name before a session: how many questions it has when nothing is missed (it opens with a term round once the learner has met a term). */
-export const dailySize = (): string => sessionSize(dailyOptions().mix, SESSION_ROUNDS, sessionTerm(ix(), { stages: state.stages, words: { unmet: unmetNow() } })) + " questions";
+/** What the roadmap says under the name before a session: how many questions it has when nothing is missed (it opens with a term round once the learner has met a term that is not held for a missed pair). */
+export const dailySize = (): string => sessionSize(dailyOptions().mix, SESSION_ROUNDS, sessionTerm(ix(), options())) + " questions";
 const keep = (key: string, v: string) => { try { localStorage.setItem(key, v); } catch { /* the choice holds for this visit */ } };
 /** Puts an exercise in the mix or takes it out. Whether it was done: not when fewer than two would be left. */
 export function setDailyExercise(ex: SessionExercise, on: boolean): boolean {
@@ -145,10 +146,15 @@ const missed = (): string[][] => sessionMisses([...Object.values(state.answers),
  * What the plan and the steps that come back are made for: the learner's stages and terms, the categories of the session before to pass over, and what
  * the session is made of as the learner set it.
  */
+/** The pool without the pairs skipped lately: they stay out of a session as they do out of the drill (practice/universe.js, nextGenerated). */
+function unhidden(): SessionOptions["pool"] {
+  const pool = state.POOL, hide = hiddenKeys();
+  return !pool ? undefined : hide.size ? pool.filter((e) => !hide.has(catKey(e.a, e.b))) : pool;
+}
 function options(): SessionOptions {
   const o = dailyOptions();
   return {
-    stages: state.stages, words: { unmet: unmetNow(), open: openNow() }, pool: state.POOL ?? undefined, avoid: new Set(done().cats),
+    stages: state.stages, words: { unmet: unmetNow(), open: openNow() }, pool: unhidden(), avoid: new Set(done().cats),
     mix: o.mix, from: o.from, missed: o.from === "missed" ? missed() : undefined,
   };
 }
