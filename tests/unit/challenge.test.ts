@@ -8,6 +8,7 @@ import { CARRIED_LINE_MAX, CARRIED_WORDS_MAX, CHALLENGE_MAX, challengeQuestion, 
 import type { Challenge } from "../../src/domain/challenge";
 import { grade, gradeDebate } from "../../src/domain/grading";
 import { openExamples } from "../../src/domain/known";
+import { placeFacts } from "../../src/domain/verdict";
 import { gradeExample, gradeSyllogism, syllogismText } from "../../src/domain/syllogism";
 import type { Syllogism } from "../../src/domain/syllogism";
 import type { Pair } from "../../src/domain/types";
@@ -292,4 +293,26 @@ test("the report prints a carried answer whole, and stops at one written for a p
   expect(known.ok).toBe(false);
   expect(known.lines.join("\n")).toContain('the data has this pair: write it as "a": "col", "b": "shape", and the data checks the examples');
   expect(known.lines.at(-1)).toBe("Not ready: question 2 carries an answer for a pair the data has.");
+});
+
+test("a carried pair whose words are labels the data has is still checked by its own answer, not by the data", () => {
+  // drinks and food: both categories of the data, written with a carried answer (as for a pair the data does not settle)
+  const DRINKS = { exercise: "practice", terms: [{ many: "drinks", one: "a drink" }, { many: "food", one: "something you can eat" }], answer: { relation: "4", ex: { both: "hot soup", anb: "a glass of water", bna: "a banana", nei: "a stone" } } };
+  const ch = readChallenge({ ...WRITTEN, id: "2026-11-30-drinks", items: [DRINKS] }) as Challenge;
+  const p = pairAt(ch, 0);
+  expect(p).toMatchObject({ carried: true, catA: null, catB: null });
+  const cells = { both: { t: "hot soup" }, anb: { t: "a glass of water" }, bna: { t: "a banana" }, nei: { t: "a stone" } };
+  const r = grade(ix, p, { rel: "4", cells });
+  expect(r.relOk).toBe(true);
+  expect(Object.values(r.cells).map((c) => c.v), "every example is left to the tutor, none judged by the data's items").toEqual(["cmp", "cmp", "cmp", "cmp"]);
+  // and what Claude says of each side is read as said, not against the data's classes
+  const f = placeFacts({ cell: "both", example: "hot soup", a: { say: "a drink", answer: "yes" }, b: { say: "food", answer: "yes" } } as unknown as Parameters<typeof placeFacts>[0], { ix, p } as unknown as Parameters<typeof placeFacts>[1]);
+  expect(f).toMatchObject({ cats: [null, null], answers: ["yes", "yes"] });
+});
+
+test("the report stops at a carried answer for two labels of one course category, which the data asks itself", () => {
+  const HUES = { exercise: "practice", terms: [{ many: "colors", one: "a color" }, { many: "hues", one: "a hue" }], answer: { relation: "3ab", ex: { both: "red", bna: "x", nei: "a sound" } } };
+  const r = challengeReport(openData as unknown as DrillData, { ...WRITTEN, id: "2026-11-30-hues", items: [HUES] });
+  expect(r.ok).toBe(false);
+  expect(r.lines.at(-1)).toBe("Not ready: question 1 carries an answer for a pair the data has.");
 });
