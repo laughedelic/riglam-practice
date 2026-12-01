@@ -93,10 +93,16 @@ export interface InstanceDoc {
   said: string | null;
   /** the thing as the data names it (a practice item or a reference example); absent when the data does not know it */
   thing?: string;
-  /** right, wrong, or "pend": a thing the data cannot place in every category */
+  /** right, wrong, or "pend": a thing the data cannot place in every category (and Claude has not, or has left a category open) */
   grade: "ok" | "bad" | "pend";
+  /** "claude": Claude judged the categories the data left open, and `grade` is the verdict with Claude's rows (`rows`: each category's answer then, null for one left open) */
+  by?: "claude";
+  rows?: { cat: string; answer: boolean | null; by?: "claude" }[];
   /** Sprint: the time ran out, and what was written stood */
   timeout?: boolean;
+  /** Claude's explanation, and when Claude's verdict came */
+  explain?: string;
+  verifiedAt?: string;
   at: string;
 }
 

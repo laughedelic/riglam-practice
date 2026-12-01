@@ -4,6 +4,7 @@
 // mean the Relations exercise leave it out (practice/universe.js, answerList). The exercise is drawn by path/instance.tsx.
 import { state } from "../state.js";
 import { persist } from "../practice/answers.js";
+import { explainByItself } from "../ai/tutor.js";
 import { freshUi } from "../practice/queue.js";
 import { catsStageNow, shareNow, stageStep } from "../practice/stage-offer.ts";
 import { gradeTerms, openNow, unmetNow } from "../practice/stops.ts";
@@ -85,7 +86,9 @@ export function checkInstance(): void {
     ...(ir.from ? { thing: ir.thing } : {}), grade: GRADE[ir.v], ...(u.ranOut ? { timeout: true } : {}), at: new Date().toISOString(),
   };
   render(); top0();
-  if (!state.db) return;
-  u.saveId = doc.pairId; u.doc = doc as never;     // the stored shape of Find an instance is not a pair's (types.ts); persist() only reads its keys
-  persist(u, "Your answer");
+  if (state.db) {
+    u.saveId = doc.pairId; u.doc = doc as never;     // the stored shape of Find an instance is not a pair's (types.ts); persist() only reads its keys
+    persist(u, "Your answer");
+  }
+  explainByItself(u);     // with Explanations by Claude on Every answer, the check or the explanation comes by itself (instance/tutor.ts)
 }

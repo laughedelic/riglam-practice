@@ -25,6 +25,12 @@ interface Turn { role: string; content?: string; pending?: boolean; hidden?: boo
 function About() {
   const u = u0(), c = state.cur!;
   if (u.syllogism) return <St d={<D cls="sec tut" />} cls="pabout"><b>{attemptText(u)}</b><small>{u.timeout ? "Time is up" : u.grade && u.grade.correct ? "Right" : "Not quite"}</small></St>;
+  // Find an instance: the categories, and what was said with how it went
+  if (u.inst) {
+    const ir = u.ir, said = u.none ? "nothing is" : "“" + String(u.said || "").trim() + "”";
+    const v = !ir ? "" : ir.v === "ok" ? "Right" : ir.v === "bad" ? "Not quite" : ir.by ? "Not settled" : "Not checked";
+    return <St d={<D cls="sec tut" />} cls="pabout"><b>{(c.iq ? c.iq.labels : []).join(" · ")}</b><small>{said + (v ? " · " + v : "")}</small></St>;
+  }
   // Find a pair: the pair is what is judged, and a pair of the learner's own stays open until the tutor has said whether it has the relation
   const p = c.p, r = u.checked && u.res, fd = !!u.find;
   const v = !r ? "" : r.relOpen ? (r.relUns ? "pair not settled" : "pair not judged yet") : ({ ok: "all right", part: (fd ? "pair" : "relation") + " right, not everything else", pend: (fd ? "pair" : "relation") + " and cells right", bad: "not quite" } as Record<string, string>)[r.overall];

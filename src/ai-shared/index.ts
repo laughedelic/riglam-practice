@@ -18,6 +18,8 @@ export { CAUSES, REVIEW_GUIDE, REVIEW_LIMITS, VERDICTS, leftOpenSince, parseRevi
 export type { FlagCause, FlagReview, FlagVerdict, ReviewAnswer, ReviewFlag } from "./flag-review";
 export { DEFAULT_LEVELS, LEVELS, exampleFacts, examplesFor, makeExampleIndex, matchExamples, normLevels, readExamples, upTo } from "./examples";
 export type { Example, ExampleIndex, Examples, Levels } from "./examples";
+export { INSTANCE_ASK, INSTANCE_CHECK, INSTANCE_NOTE, instanceAsk, instanceBody, instanceCard, instanceCats } from "./instance";
+export type { InstanceAnswerView, InstanceView } from "./instance";
 export { tutorTools } from "./tools";
 export type { TutorTool } from "./tools";
 export { namesTerm, termMentions, termNamed } from "./mentions";

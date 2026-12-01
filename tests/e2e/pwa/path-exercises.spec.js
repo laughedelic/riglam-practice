@@ -586,6 +586,33 @@ test("Find an instance: the categories as stops, a thing written, the check, and
   expect((await saved(page, "instance"))[0]).toMatchObject({ cats: q.cats, possible: true, said: q.known[0], thing: q.known[0], grade: "ok" });
 });
 
+// A thing the reference does not know: Not checked, and Check & explain asks Claude, whose line for each category settles the rows and the kept answer
+withKey("Find an instance: a thing the reference does not know is checked by Claude, which settles each category and the kept answer", async ({ page }) => {
+  const asked = [];
+  await page.route("**/api/health", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, tutor: "on" }) }));
+  await open(page, "Find an instance");
+  const q = await drawInstance(page, true);
+  const lines = q.labels.map((l) => l[0].toUpperCase() + l.slice(1) + ": the stand-in says it is one => yes").join("\n");
+  await page.route("**/api/tutor", (route) => { asked.push(route.request().postDataJSON()); return route.fulfill({ status: 200, contentType: "text/event-stream", body: sse({ type: "delta", text: lines + "\nPervasion: none." }, { type: "done", truncated: false }) }); });
+  await page.locator("#iin").fill("a quite unheard-of gizmo");
+  await page.locator("#iin").press("Enter");
+  await expect(verdict(page)).toContainText("Not checked");
+  await expect.poll(async () => (await saved(page, "instance"))[0]?.grade).toBe("pend");
+  const check = page.locator(".cwex .crow");
+  await expect(check).toContainText("Check & explain");
+  await check.click();
+  await expect(verdict(page)).toContainText("Right");
+  await expect(verdict(page)).toContainText("checked by Claude");
+  await expect(page.locator("#path .catrow.tut")).toHaveCount(q.cats.length);
+  await expect(page.locator("#path .catrow.tut .tnote").first()).toContainText("the stand-in says it is one");
+  await expect(page.locator(".wtext")).toContainText("Pervasion: none.");
+  await expect(page.locator(".wtext"), "the lines on the categories are on their rows").not.toContainText("the stand-in says");
+  expect(asked[0]).toMatchObject({ kind: "explain", cats: q.cats });
+  expect(asked[0].turns[0].content).toContain("This is the Find an instance mode.");
+  await expect.poll(async () => (await saved(page, "instance"))[0]?.grade).toBe("ok");
+  expect((await saved(page, "instance"))[0]).toMatchObject({ by: "claude", rows: q.cats.map((cat) => ({ cat, answer: true, by: "claude" })) });
+});
+
 // A device that has met the terms of stage 2 at their stops and is still meeting them (box 1): the terms are open, and the exercises that cannot grade them
 // by their own question still ask them (src/domain/syllogism.ts, instance.ts) and count a right answer for each
 const OPEN2 = ["extf", "col", "shape", "vis"];
