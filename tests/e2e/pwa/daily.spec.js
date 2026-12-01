@@ -466,3 +466,27 @@ test("pairs skipped lately stay out of a session, as they stay out of the drill"
     await page.evaluate(() => window.__t.daily.leave());
   }
 });
+
+test("an answer of Find an instance that nothing will check is said to be not checked, not waiting for Claude", async ({ page }) => {
+  await withMix(page, "practice,instance");
+  await start(page);
+  // the first answer of each exercise is kept as one that the page could not settle, the rest are right
+  let s = await now(page), first = { instance: -1, practice: -1 };
+  while (!s.ended) {
+    const fresh = first[s.exercise] === -1;
+    if (fresh) first[s.exercise] = s.at;
+    await answer(page, fresh ? "pend" : "ok");
+    s = await now(page);
+  }
+  expect(first.instance).toBeGreaterThanOrEqual(0);
+  expect(first.practice).toBeGreaterThanOrEqual(0);
+  const marks = s.marks.split(",");
+  // Find an instance has no check by Claude: its answer is not checked for good; Relations' examples wait for Claude's check
+  expect(marks[first.instance]).toBe("open");
+  expect(marks[first.practice]).toBe("pend");
+  await expect(page.locator("#path .tup-note").first()).toHaveText("1 not checked and 1 waiting for Claude’s check.");
+  const said = await page.locator("#path .dlyg [role=img]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")).join(", "));
+  expect(said).toContain("not checked");
+  expect(said).toContain("waiting for Claude");
+  await expect(page.locator("#path .dlyg .minis i.cmp")).toHaveCount(1);
+});

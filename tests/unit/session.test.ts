@@ -201,8 +201,10 @@ test("comeBacks: a missed step returns as another exercise on the same categorie
 
 test("how a session went: a miss is a wrong or a partly right answer, and the tally counts each step once", () => {
   expect(["ok", "part", "bad", "pend", "skip", "", null, undefined].map(sessionMiss)).toEqual([false, true, true, false, false, false, false, false]);
-  expect(sessionTally(["ok", "ok", "part", "bad", "pend", "skip", "", null])).toEqual({ n: 8, right: 2, partly: 1, wrong: 1, waiting: 1, skipped: 3 });
-  expect(sessionTally([])).toEqual({ n: 0, right: 0, partly: 0, wrong: 0, waiting: 0, skipped: 0 });
+  expect(sessionTally(["ok", "ok", "part", "bad", "pend", "open", "skip", "", null])).toEqual({ n: 9, right: 2, partly: 1, wrong: 1, waiting: 1, unchecked: 1, skipped: 3 });
+  expect(sessionTally([])).toEqual({ n: 0, right: 0, partly: 0, wrong: 0, waiting: 0, unchecked: 0, skipped: 0 });
+  // an answer that nothing will check is no miss: it does not come back
+  expect(sessionMiss("open")).toBe(false);
   expect(SESSION_QUESTIONS).toBe(9);
 });
 

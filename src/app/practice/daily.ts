@@ -41,8 +41,12 @@ export const DAILY_VIEW = "daily";
 export const DAILY_BACK = "Came back";
 const KEY = "rd-daily", MIX_KEY = "rd-daily-mix", FROM_KEY = "rd-daily-from";
 
-/** How a step went: "" not answered (yet), the grade of its kept answer (ok, part, bad, pend), or "skip". */
-export type DailyMark = "" | "ok" | "part" | "bad" | "pend" | "skip";
+/**
+ * How a step went: "" not answered (yet), the grade of its kept answer (ok, part, bad, pend: waiting for Claude's check), "open" (not checked, and
+ * nothing will check it: Find an instance has no check by Claude, so a thing the reference does not settle stays as its result says, "Not checked"),
+ * or "skip".
+ */
+export type DailyMark = "" | "ok" | "part" | "bad" | "pend" | "open" | "skip";
 
 /** The steps that are asked one after another as a group: a round of the plan, or what came back. */
 export interface DailyGroup {
@@ -221,7 +225,12 @@ function open(k: number): boolean {
       get sprint() { return s.sprint; },
       onSprint: (on) => { s.sprint = on; },
       // (the answer is kept after its result is drawn, and again when Claude's check changes it: the row on the result is drawn again with it)
-      onChecked: (grade) => { if (MARKS.includes(grade) && s.marks[i] !== grade) { s.marks[i] = grade as DailyMark; if (dailyShown()) render(); } },
+      onChecked: (grade) => {
+        if (!MARKS.includes(grade)) return;
+        // (Find an instance keeps such an answer as "pend", as the others keep one that waits for Claude; no check of it comes)
+        const mark = (grade === "pend" && st.given.exercise === "instance" ? "open" : grade) as DailyMark;
+        if (s.marks[i] !== mark) { s.marks[i] = mark; if (dailyShown()) render(); }
+      },
       onNext: ({ skipped }) => { if (skipped && !s.marks[i]) s.marks[i] = "skip"; go(i + 1); },
     };
     // where the session stands is set before the question is drawn, so that the screen it opens on shows it

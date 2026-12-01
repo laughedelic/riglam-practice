@@ -25,10 +25,13 @@ import { Station, TopBar, pathNote } from "./shell.tsx";
 import { FitTerm } from "./stop-def.tsx";
 import { D, Gap, Head, Minis, St, Sx } from "./ui.tsx";
 
-/** The color of a question that was answered: an answer whose examples wait for Claude is partly right's until the check is in; a skipped one stays hollow. */
-const MINI: Record<DailyMark, string> = { "": "nil", ok: "ok", part: "part", bad: "bad", pend: "part", skip: "nil" };
+/**
+ * The color of a question that was answered: an answer whose examples wait for Claude is partly right's until the check is in; one that nothing will
+ * check has the color of what is not checked, which is the same; a skipped one stays hollow.
+ */
+const MINI: Record<DailyMark, string> = { "": "nil", ok: "ok", part: "part", bad: "bad", pend: "part", open: "cmp", skip: "nil" };
 /** The same in words, for a screen reader. */
-const SAID: Record<DailyMark, string> = { "": "not answered", ok: "right", part: "partly right", bad: "wrong", pend: "waiting for Claude", skip: "skipped" };
+const SAID: Record<DailyMark, string> = { "": "not answered", ok: "right", part: "partly right", bad: "wrong", pend: "waiting for Claude", open: "not checked", skip: "skipped" };
 
 /** The marks of the session's steps, group by group. */
 function byGroup(s: DailyRun): { name: string; marks: DailyMark[]; from: number }[] {
@@ -58,7 +61,8 @@ export function ThreadTop({ done = false, h = 14 }: { done?: boolean; h?: number
 
 /** What the tally says beside the count of the right ones: "1 partly right, 2 wrong and 1 skipped." Nothing when every question was right. */
 function restOf(t: SessionTally): string {
-  const parts = [t.partly ? t.partly + " partly right" : "", t.wrong ? t.wrong + " wrong" : "", t.skipped ? t.skipped + " skipped" : "", t.waiting ? t.waiting + " waiting for Claude’s check" : ""].filter(Boolean);
+  const parts = [t.partly ? t.partly + " partly right" : "", t.wrong ? t.wrong + " wrong" : "", t.skipped ? t.skipped + " skipped" : "", t.unchecked ? t.unchecked + " not checked" : "",
+    t.waiting ? t.waiting + " waiting for Claude’s check" : ""].filter(Boolean);
   if (!parts.length) return "";
   const last = parts.pop() as string;
   return (parts.length ? parts.join(", ") + " and " + last : last) + ".";

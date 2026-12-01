@@ -174,12 +174,18 @@ export function sessionTerm(ix: DataIndex, o: SessionOptions): boolean {
 /** Whether a step with this grade (of its kept answer: ok, part, bad, pend) was missed, so that it comes back: as Review counts a miss (util.ts, isMiss). */
 export const sessionMiss = (grade: string | null | undefined): boolean => grade === "bad" || grade === "part";
 
-/** How a session went: how many of its steps there are, and how many were right, partly right, wrong, wait for Claude's check, or were not answered. */
-export interface SessionTally { n: number; right: number; partly: number; wrong: number; waiting: number; skipped: number }
-/** The tally of a session, from the grade of each step (of its kept answer: ok, part, bad, pend; anything else is a step that was not answered). */
+/**
+ * How a session went: how many of its steps there are, and how many were right, partly right, wrong, wait for Claude's check, were not checked
+ * (and nothing will check them), or were not answered.
+ */
+export interface SessionTally { n: number; right: number; partly: number; wrong: number; waiting: number; unchecked: number; skipped: number }
+/**
+ * The tally of a session, from the grade of each step (of its kept answer: ok, part, bad, pend; "open" for an answer nothing will check; anything
+ * else is a step that was not answered).
+ */
 export function sessionTally(grades: readonly (string | null | undefined)[]): SessionTally {
-  const t: SessionTally = { n: grades.length, right: 0, partly: 0, wrong: 0, waiting: 0, skipped: 0 };
-  for (const g of grades) t[g === "ok" ? "right" : g === "part" ? "partly" : g === "bad" ? "wrong" : g === "pend" ? "waiting" : "skipped"]++;
+  const t: SessionTally = { n: grades.length, right: 0, partly: 0, wrong: 0, waiting: 0, unchecked: 0, skipped: 0 };
+  for (const g of grades) t[g === "ok" ? "right" : g === "part" ? "partly" : g === "bad" ? "wrong" : g === "pend" ? "waiting" : g === "open" ? "unchecked" : "skipped"]++;
   return t;
 }
 
