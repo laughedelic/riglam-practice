@@ -870,6 +870,7 @@ describe("tabs of one browser", () => {
       outbox: a.outbox,
       post: async () => ({ cursor: 1, changes: [], rejected: [], more: false }),
       exclusive: async () => { rounds += 1; return undefined; }, // another tab has the lock
+      now: () => T0, // a still clock: the wait is read against the moment the round ended, and a millisecond between the two would take one off it
       setTimer: (fn, ms) => (timers.push({ fn, ms }), timers.length),
       clearTimer: () => {},
       debounceMs: 0,
