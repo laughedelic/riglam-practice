@@ -604,9 +604,9 @@ withKey("Find an instance: a thing the reference does not know is checked by Cla
   await expect(verdict(page)).toContainText("Right");
   await expect(verdict(page)).toContainText("checked by Claude");
   await expect(page.locator("#path .catrow.tut")).toHaveCount(q.cats.length);
-  await expect(page.locator("#path .catrow.tut .tnote").first()).toContainText("the stand-in says it is one");
+  await expect(page.locator("#path .catrow.tut .tnote").first()).toContainText(/the stand-in says it is one/i);
   await expect(page.locator(".wtext")).toContainText("Pervasion: none.");
-  await expect(page.locator(".wtext"), "the lines on the categories are on their rows").not.toContainText("the stand-in says");
+  await expect(page.locator(".wtext"), "the lines on the categories are on their rows").not.toContainText(/stand-in says/i);
   expect(asked[0]).toMatchObject({ kind: "explain", cats: q.cats });
   expect(asked[0].turns[0].content).toContain("This is the Find an instance mode.");
   await expect.poll(async () => (await saved(page, "instance"))[0]?.grade).toBe("ok");
