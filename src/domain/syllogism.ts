@@ -8,7 +8,7 @@
 // (and the few pervasions stated by hand below) prove that a pervasion holds or is opposite; the items only disprove one, with a thing
 // that is the reason and is not the predicate. Pairs that neither can settle are never drawn.
 import type { DrillData, Item } from "../ai-shared/data";
-import { matchItem, sameNames, upChain } from "../ai-shared/lookup";
+import { matchItem, sameNames, spelled, stripDet, upChain } from "../ai-shared/lookup";
 import type { DataIndex } from "../ai-shared/lookup";
 import type { CellId } from "../ai-shared/relations";
 import { catChain, termPhrase } from "./ladder";
@@ -289,6 +289,8 @@ export interface Syllogism {
   checks: { e: Check; v: Check; t: Check };
   /** a thing that is the reason and is not the predicate, when the pervasion fails: kept for the tutor's explanation, the result does not show it */
   witness?: string;
+  /** it came with its answer (a challenge's, challenge.ts): the data did not settle it, `catR` and `catP` are empty, and the checks are as they were written */
+  carried?: boolean;
 }
 
 const is = (yes: boolean, phrase: string) => (yes ? "is " : "is not ") + phrase;
@@ -371,13 +373,18 @@ function make(ix: DataIndex, c: Cand, sit: Situation, rng: Rng, words?: PairWord
   };
 }
 
-/** What the data says about the syllogism of this subject (an item's name), reason and predicate (category ids), or null when the data cannot settle it. */
-export function syllogismOf(ix: DataIndex, subject: string, catR: string, catP: string, rng: Rng = Math.random): Syllogism | null {
+/**
+ * What the data says about the syllogism of this subject (an item's name), reason and predicate (category ids), or null when the data cannot settle it.
+ * With `words`, the reason and the predicate are said as a draw says them: not with a named term's phrase before its stop (intro.ts, wordsFor); one
+ * class as both, which needs two of its phrases, is null while fewer than two are shown, as a draw leaves it out.
+ */
+export function syllogismOf(ix: DataIndex, subject: string, catR: string, catP: string, rng: Rng = Math.random, words?: PairWords): Syllogism | null {
   const t = tableOf(ix), pair = t.pairs.find((x) => x.r === catR && x.p === catP), item = ix.DATA.items.find((i) => i.n === subject);
   if (!pair || !item || item.ne) return null;
+  if (words?.unmet?.size && catR === catP && phrasesNow(ix, catR, words, false).length < 2) return null;
   const cell = (["both", "anb", "bna", "nei"] as const).find((k) => pair.cells[k].includes(item));
   const sit = SIT_IDS.find((s) => { const rule = SITUATIONS[s]; return rule.cell === cell && matches(rule, pair); });
-  return sit ? make(ix, { pair, item, links: linksOf(t, pair, item, SITUATIONS[sit]), level: levelOf(pair, item) }, sit, rng) : null;
+  return sit ? make(ix, { pair, item, links: linksOf(t, pair, item, SITUATIONS[sit]), level: levelOf(pair, item) }, sit, rng, words) : null;
 }
 
 // ---- wording ----
@@ -531,6 +538,11 @@ export interface ExampleVerdict { v: "ok" | "bad" | "cmp" | "self"; line: string
  */
 export function gradeExample(ix: DataIndex, c: Syllogism, text: string): ExampleVerdict {
   const t = text.trim().replace(/[.!]+$/, "");
+  // a syllogism that came with its answer has no categories to place a thing in: the subject is told by its words, and anything else is not checked here
+  if (!ix.CAT[c.catR] || !ix.CAT[c.catP]) {
+    return t && stripDet(spelled(t)) === stripDet(spelled(c.subject)) ? { v: "self", line: `That is the subject itself. Name another thing that is ${c.reason} and is not ${c.predicate}.` }
+      : { v: "cmp", line: `Not checked: the app does not know ${t || "that"} well enough to say.` };
+  }
   const it = t ? matchItem(ix, t, FEATURE.has(c.catR) || FEATURE.has(c.catP)) : null;
   if (it && it.n === c.subject) return { v: "self", line: `That is the subject itself. Name another thing that is ${c.reason} and is not ${c.predicate}.` };
   // a thing whose name leaves the reason or the predicate open ("a car" for black things) is asked to be named, as in the pairs (vague.ts): the reason yes, the predicate no

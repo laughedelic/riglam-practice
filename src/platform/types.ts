@@ -271,6 +271,17 @@ export interface Platform {
   examples?(): Promise<Examples | null>;
   /** Calls `tell` whenever a newer copy of the examples was kept on the device (they are fetched in the background), so that the page reads `examples` again. Returns the way to stop. */
   onExamples?(tell: () => void): () => void;
+  /**
+   * The challenges that everyone gets, as the server gave them: one set, `{challenges: [...]}` (the page reads it with src/domain/challenge.ts),
+   * `{challenges: []}` when the server said it has none now (the page then forgets the records of the ones before), or null (or absent) when this
+   * device has none to say: no key, or nothing heard from the server yet. Like the examples they come in the background and are kept on the device,
+   * so that they can be done offline.
+   */
+  challenge?(): Promise<object | null>;
+  /** Calls `tell` whenever what `challenge` gives changed (another set was kept, or there are none any more). Returns the way to stop. */
+  onChallenge?(tell: () => void): () => void;
+  /** Asks the server, in the background, whether the challenges changed; the page calls it when the roadmap opens. It does nothing offline, and not more than once in a while. */
+  lookForChallenge?(): void;
   /** The optional account (a passkey and a server copy of the documents, src/account), or null (or absent) when the place has none. The page works the same without. */
   account?(): Promise<Account | null>;
   /** Which build this is and whether a newer one is out, or null (or absent) when the place has no builds to tell apart (the artifact). */
