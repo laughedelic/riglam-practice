@@ -57,9 +57,9 @@ const TIME_UP: Record<string, string> = {
 };
 const timesLine = () => timesOf(state.tab).map((k) => TIME_NAME[k] + " " + secs(k) + " s").join(" · ");
 const toSettings = () => { toggleSess(false); toggleOpts(true); };
-/** Whether the Tutor row (and its page) is in the list: where the tutor can be asked, and the Quorum switch is offered. Categories and Find an instance have neither. */
+/** Whether the Tutor row (and its page) is in the list: where the tutor can be asked, and the Quorum switch is offered. Categories has neither; Find an instance has Claude, not Quorum. */
 const quorumShown = () => state.quorumOffered && !!state.db && state.tab !== "syllogism" && state.tab !== "categories" && state.tab !== "instance";
-const tutorShown = () => state.tab !== "categories" && state.tab !== "instance" && (canAsk() || quorumShown());
+const tutorShown = () => state.tab !== "categories" && (canAsk() || quorumShown());
 
 const NOTA_NAMES = () => Object.entries(SYMS).map(([k, v]) => [k, (v as unknown[])[0] as string] as [string, string]);
 const WORDING_NAMES = () => Object.entries(WORDINGS).map(([k, w]) => [k, (w as { name: string }).name] as [string, string]);
@@ -214,10 +214,10 @@ function AnswerPage() {
 
 /** The Tutor page: whether it explains every answer by itself or waits to be asked, and Quorum (several models). */
 function TutorPage() {
-  const syl = state.tab === "syllogism";
+  const syl = state.tab === "syllogism", inst = state.tab === "instance";
   return <>
     <Intro>Claude is an AI assistant. It explains the results, and checks examples you wrote that the reference data does not cover. It can make mistakes, so treat it as a study aid, not the last word. Where sources differ it says so. You can flag anything that looks wrong to help improve it.</Intro>
-    {canAsk() ? <Line title="Explains" sub={"Every answer: right after you check one, Claude explains it" + (syl ? "" : " and checks the examples the app could not") + ". When I ask: it waits for you to ask."}>
+    {canAsk() ? <Line title="Explains" sub={"Every answer: right after you check one, Claude explains it" + (syl ? "" : inst ? " and checks a thing the app could not" : " and checks the examples the app could not") + ". When I ask: it waits for you to ask."}>
       <Words label="Explanations by Claude" items={TUTOR} cur={state.autoExplain ? "every" : "ask"} on={setTutor} /></Line> : null}
     {quorumShown() ? <Line title="Three Claude models" tag="experimental" sub={quorumNote()} sw={{ on: state.quorum, toggle: () => setQuorum(!state.quorum) }} /> : null}
   </>;

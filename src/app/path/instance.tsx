@@ -16,6 +16,7 @@ import { ErrLines, GuideNote, SkipMark, StageOffer, Verdict, WhyRow, u0 } from "
 import { Scroll } from "./scroll.tsx";
 import { nextKind, nextName } from "./next.ts";
 import { Foot, PreStation, SkipSide, Station, TopBar, VoiceField } from "./shell.tsx";
+import { FlagBtn, FlagEditor, explainCase } from "./flags.tsx";
 import { TermText } from "./terms.tsx";
 import { WaitStop } from "./wait.tsx";
 import { D, Gap, Head, Mark, St, Sx, nofillInput } from "./ui.tsx";
@@ -91,8 +92,10 @@ const Row = ({ r, busy = false }: { r: InstanceRow; busy?: boolean }) => {
   const wait = busy && r.answer === null && !r.by;
   return <St d={<D cls={"sub " + (wait ? "pthink" : MARK(r.answer))} />} cls={"sb exr catrow" + (r.answer === false ? " wrong" : "") + (r.by ? " tut" : "")}>
     <div class="line1"><b class="catp">{r.label}</b>{wait ? null : <Mark m={MARK(r.answer)} />}</div>
-    {r.by ? <div class="tnote" role="group" aria-label="Claude’s note"><p class="tt"><TermText text={cap(r.reason) + (r.answer === null ? " (left open)" : "")} where={"ir" + r.cat} /></p></div>
-      : because(r) ? <p class="xnote">{because(r)}</p> : null}</St>;
+    {r.by ? <div class="tnote" role="group" aria-label="Claude’s note"><div class="tuth"><FlagBtn c={explainCase(r.reason, "cat:" + r.label, r.label)} where={"pop:" + r.cat} /></div>
+      <p class="tt"><TermText text={cap(r.reason) + (r.answer === null ? " (left open)" : "")} where={"ir" + r.cat} /></p></div>
+      : because(r) ? <p class="xnote">{because(r)}</p> : null}
+    {r.by ? <FlagEditor where={"pop:" + r.cat} /> : null}</St>;
 };
 
 function verdictOf(s: InstanceQuestion, ir: InstanceResult, none: boolean): { v: "ok" | "no" | "pt"; word: string; sub: string } {

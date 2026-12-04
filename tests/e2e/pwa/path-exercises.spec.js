@@ -605,6 +605,9 @@ withKey("Find an instance: a thing the reference does not know is checked by Cla
   await expect(verdict(page)).toContainText("checked by Claude");
   await expect(page.locator("#path .catrow.tut")).toHaveCount(q.cats.length);
   await expect(page.locator("#path .catrow.tut .tnote").first()).toContainText(/the stand-in says it is one/i);
+  await expect(page.locator("#path .catrow.tut .pflg"), "Claude's note on each category can be flagged").toHaveCount(q.cats.length);
+  await expect(page.locator(".wtext .pflg"), "and so can the explanation").toHaveCount(1);
+  await expect(page.locator(".wtext"), "no Quorum note: Find an instance has no examples for it").not.toContainText("Quorum");
   await expect(page.locator(".wtext")).toContainText("Pervasion: none.");
   await expect(page.locator(".wtext"), "the lines on the categories are on their rows").not.toContainText(/stand-in says/i);
   expect(asked[0]).toMatchObject({ kind: "explain", cats: q.cats });
