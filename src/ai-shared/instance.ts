@@ -71,13 +71,18 @@ export function instanceBody(ix: DataIndex, q: InstanceView, a: InstanceAnswerVi
     ? "The learner said that nothing is in all of them."
     : `The learner named: ${JSON.stringify(cut(a.said, 200))}` + (a.from === "item" ? ` (the practice item ${JSON.stringify(a.thing)}${item ? ", type " + item.t : ""})` : a.from === "example" ? ` (the reference example ${JSON.stringify(a.thing)})` : " (the app does not know it)") + ".";
   const verdict = a.v === "ok" ? "right" : a.v === "bad" ? "wrong" : "not settled: the app could not place it in every category";
+  // a category about one thing ("causes of this clay pot") holds only what the sources state of that thing (facts.ts, catFacts): what they do not state stays open
+  const one = q.cats.flatMap((c, i) => (ix.CAT[c]?.listed ? [JSON.stringify(q.labels[i] ?? c)] : []));
+  const stated = one.length
+    ? `\nAbout one thing: ${one.join(" and ")} ${one.length > 1 ? "hold" : "holds"} only what the sources state of that thing. Where the app has no "yes" or "no" for such a category, the sources state nothing of the learner's thing there: say so, say what they do state (the things in the card), and end that line with " => unsure".`
+    : "";
   const rows = a.rows.length ? "\nThe app's rows:\n" + a.rows.map((r) => `- ${r.label}: ${yn(r.answer)}` + (r.reason || r.why ? " (" + [r.reason, r.why].filter(Boolean).join(" ") + ")" : "")).join("\n") : "";
   return `${INSTANCE_NOTE}
 CARD (from the reference's term data; the categories in the order shown):
 ${JSON.stringify(cats)}
 Can something be in all of them: ${can}
 ${answer}${a.timeout ? " The time ran out (Sprint), and what was written stood." : ""}
-App verdict: ${verdict}.${rows}${stageLine(a.stage)}`;
+App verdict: ${verdict}.${rows}${stated}${stageLine(a.stage)}`;
 }
 
 /** The categories the tutor's fine points are taken from: those of the set. */

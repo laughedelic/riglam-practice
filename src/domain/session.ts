@@ -339,7 +339,10 @@ function walkOf(c: Ctx, o: PairRoundOptions): SessionExercise[] {
 
 function pairRoundOf(c: Ctx, a: string, b: string, o: PairRoundOptions = {}): SessionRound | null {
   if (a === b || !c.ix.CAT[a] || !c.ix.CAT[b]) return null;
-  const walk = walkOf(c, o), steps: SessionStep[] = [];
+  // a category about one thing ("causes of this clay pot") is in no syllogism (syllogism.ts): its round is walked without a reason, and the other
+  // exercise of another place steps in, as for a mix without Syllogisms
+  const aboutOne = !!c.ix.CAT[a].listed || !!c.ix.CAT[b].listed;
+  const walk = walkOf(aboutOne ? { ...c, can: new Set([...c.can].filter((x) => x !== "syllogism")) } : c, o), steps: SessionStep[] = [];
   if (walk.length < 2) return null;
   // what the steps so far hand on: the thing that was judged, and whether the two terms have stood side by side (their relation was said)
   let thing: string | undefined, sided = false;
@@ -448,7 +451,7 @@ export function termRound(ix: DataIndex, id: string, o: SessionOptions & { steps
  * round is in another).
  */
 function termOrder(c: Ctx, avoid?: ReadonlySet<string>): string[] {
-  const top = topStage(c.on), open = c.given.words?.open?.size ? termCats(c.given.words.open) : null;
+  const top = topStage(c.on), open = c.given.words?.open?.size ? termCats(c.ix, c.given.words.open) : null;
   const ids = shuffle(Object.values(c.ix.CAT).filter((x) => termMet(x, { stages: c.on, words: c.given.words }) && !c.missed.held.has(x.id)).map((x) => x.id), c.rng);
   const high = (id: string) => catStage(c.ix.CAT[id]) === top;
   const rank = (id: string) =>
