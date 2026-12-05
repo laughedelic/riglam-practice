@@ -3,6 +3,7 @@ import { normLangs } from "../../domain/languages.ts";
 import { saveProgress } from "../practice/progress.ts";
 import { render } from "./render.js";
 import { keepOwn } from "../practice/per-exercise.ts";
+import { ownAttempt } from "../practice/given.ts";
 
 /* ---------- the Practice options of an exercise: what they set and which sheet is open ---------- */
 // What changes how an exercise looks, ticks or is checked (notation, wording of the questions, Sprint (its times), A/B markers, full phrases, the language of the
@@ -37,7 +38,8 @@ export function setSyllogismWording(k){ state.syllogismWording=k; store("rd-syll
 export function setSyllogismThesis(on){
   state.syllogismThesis=!!on; store("rd-syllogism-thesis",on?"1":"0");
   const t=state.trails.syllogism;
-  for(const u of [state.ui,t&&t.away&&t.away.ui]) if(u&&u.syllogism&&!u.checked&&u.step===0&&!u.th) u.tf=!!on;
+  // and the exercise's own one, waiting behind a given question (practice/given.ts)
+  for(const u of new Set([state.ui,ownAttempt().ui,t&&t.away&&t.away.ui])) if(u&&u.syllogism&&!u.checked&&u.step===0&&!u.th) u.tf=!!on;
   render();
 }
 /** Whether Syllogisms asks for a counter-example after "there is no pervasion" before the result; off, the result offers it. */
