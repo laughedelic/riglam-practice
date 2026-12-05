@@ -510,6 +510,8 @@ export interface State {
   dailyDone: DailyDone | null;
   /** what a session of daily practice is made of (`rd-daily-mix`, `rd-daily-from`), once it was read */
   dailyOptions: DailyOptions | null;
+  /** what the roadmap last said of the size of a session (`dailySize`), or null before it said anything */
+  dailySaid: string | null;
   relSession: NegResult[];
   /** when the learner last answered the offer of a negation step (a time, `rd-neg-offer`): only answers after it count towards the next offer */
   negOfferAt: string;

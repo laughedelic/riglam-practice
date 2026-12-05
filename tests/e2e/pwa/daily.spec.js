@@ -490,3 +490,54 @@ test("an answer of Find an instance that nothing will check is said to be not ch
   expect(said).toContain("waiting for Claude");
   await expect(page.locator("#path .dlyg .minis i.cmp")).toHaveCount(1);
 });
+
+test("a device whose sessions are drawn from mistakes starts as any other, and the stop says how long a session is once the data is there", async ({ page }) => {
+  // (the roadmap is drawn once before the data is loaded)
+  await page.evaluate(() => localStorage.setItem("rd-daily-from", "missed"));
+  await page.reload();
+  await expect(relOptions(page)).toHaveCount(5);
+  await openMenu(page);
+  await expect(stop(page)).toHaveAccessibleName("Daily practice, 9 questions");
+});
+
+test("where the mix leaves no exercise to ask a missed question in again, the last question's Next finishes the session", async ({ page }) => {
+  // a mix of two: a pair round asks its pair in both, so a miss in it has nowhere to come back
+  await withMix(page, "practice,debate", { "rd-stages": "0" });
+  await start(page);
+  expect(await now(page)).toMatchObject({ n: 6 });
+  await answer(page, "bad");
+  for (let i = 1; i < 5; i++) await answer(page, "ok");
+  expect(await now(page)).toMatchObject({ shown: true, at: 5, n: 6 });
+  expect(await page.evaluate(() => window.__t.daily.run.hooks.next)).toBe("Finish");
+  await answer(page, "ok");
+  expect(await now(page)).toMatchObject({ ended: true, n: 6 });
+});
+
+test("a missed question still comes back when the questions left of the plan can no longer be made", async ({ page }) => {
+  await start(page);
+  const n = (await now(page)).n;
+  await answer(page, "bad");
+  const back = await page.evaluate(() => window.__t.daily.run.steps[0].given);
+  // the questions left name a term the data does not have (as when the stages changed since the plan)
+  await page.evaluate(() => { const r = window.__t.daily.run; for (let i = 1; i < r.steps.length; i++) r.steps[i] = { ...r.steps[i], given: { exercise: "practice", a: "no-such-term", b: "no-such-term" } }; });
+  await answer(page, "ok");
+  const s = await now(page);
+  expect(s).toMatchObject({ ended: false, shown: true, at: n });
+  expect(s.marks.split(",").slice(1, n)).toEqual(["ok", ...Array(n - 2).fill("skip")]);
+  expect(await page.evaluate(() => window.__t.daily.run.steps.at(-1).again)).toBe(true);
+  expect(back).toBeTruthy();
+});
+
+test("time up on a question of Find an instance with nothing written is a miss of the session, though the exercise keeps nothing of it", async ({ page }) => {
+  // (the time is short: Find an instance asks for a thing in 2 seconds)
+  await page.addInitScript(() => { localStorage.setItem("rd-timer", "2000"); localStorage.setItem("rd-guided", JSON.stringify({ instance: "hints" })); });
+  await withMix(page, "instance,categories");
+  await start(page);
+  const at = await page.evaluate(() => window.__t.daily.run.steps.findIndex((s) => s.given.exercise === "instance"));
+  expect(at).toBeGreaterThanOrEqual(0);
+  for (let i = 0; i < at; i++) await answer(page, "ok");
+  expect(await now(page)).toMatchObject({ shown: true, at, exercise: "instance" });
+  await calm(page);
+  await stopwatch(page).click();
+  await expect.poll(async () => (await now(page)).marks.split(",")[at], { timeout: 8000 }).toBe("bad");
+});

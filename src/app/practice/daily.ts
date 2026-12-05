@@ -77,6 +77,9 @@ export interface DailyRun {
   sprint: boolean;
   /** what the step on screen (or set aside) was opened with: tells the session's question from another given one */
   hooks: GivenHooks | null;
+  /** what will come back after the last step of the part under way, made for the marks it was made for (`backOf`): the Next of the last step says
+   * "Finish" when nothing will, and the same steps come back as it said */
+  backFor?: { marks: string; steps: SessionStep[] } | null;
 }
 /** What the device keeps of the sessions done. */
 export interface DailyDone {
@@ -127,7 +130,13 @@ export function dailyOptions(): DailyOptions {
   return state.dailyOptions;
 }
 /** What the roadmap says under the name before a session: how many questions it has when nothing is missed (it opens with a term round once the learner has met a term that is not held for a missed pair). */
-export const dailySize = (): string => sessionSize(dailyOptions().mix, SESSION_ROUNDS, sessionTerm(ix(), options())) + " questions";
+export function dailySize(): string {
+  // (before the data is loaded there is nothing to count: the roadmap is drawn once before it is)
+  if (!state.DATA) return "";
+  // made again only while the roadmap is open: it stays drawn under the exercise, which draws it again at every key
+  if (state.menuOpen || state.dailySaid === null) state.dailySaid = sessionSize(dailyOptions().mix, SESSION_ROUNDS, sessionTerm(ix(), options())) + " questions";
+  return state.dailySaid;
+}
 const keep = (key: string, v: string) => { try { localStorage.setItem(key, v); } catch { /* the choice holds for this visit */ } };
 /** Puts an exercise in the mix or takes it out. Whether it was done: not when fewer than two would be left. */
 export function setDailyExercise(ex: SessionExercise, on: boolean): boolean {
@@ -150,10 +159,17 @@ const missed = (): string[][] => sessionMisses([...Object.values(state.answers),
  * What the plan and the steps that come back are made for: the learner's stages and terms, the categories of the session before to pass over, and what
  * the session is made of as the learner set it.
  */
+/** The pools without the pairs skipped lately, by the pool and the skips (the staged pairs of a pool are kept by the pool: domain/stages.ts, poolAt). */
+const unhiddenPools = new WeakMap<object, { keys: string; pool: NonNullable<SessionOptions["pool"]> }>();
 /** The pool without the pairs skipped lately: they stay out of a session as they do out of the drill (practice/universe.js, nextGenerated). */
 function unhidden(): SessionOptions["pool"] {
   const pool = state.POOL, hide = hiddenKeys();
-  return !pool ? undefined : hide.size ? pool.filter((e) => !hide.has(catKey(e.a, e.b))) : pool;
+  if (!pool || !hide.size) return pool ?? undefined;
+  const keys = [...hide].sort().join("|"), was = unhiddenPools.get(pool);
+  if (was && was.keys === keys) return was.pool;
+  const out = pool.filter((e) => !hide.has(catKey(e.a, e.b)));
+  unhiddenPools.set(pool, { keys, pool: out });
+  return out;
 }
 function options(): SessionOptions {
   const o = dailyOptions();
@@ -180,6 +196,7 @@ function add(s: DailyRun, more: SessionPlan): void {
  */
 function replan(): void {
   const s = state.daily; if (!s || s.end || s.back) return;
+  s.backFor = null;     // (what comes back is made for the mix as it is now)
   let upto = 0, g = 0;
   for (; g < s.groups.length; g++) { upto += s.groups[g].n; if (s.at < upto) break; }
   const ahead = s.groups.length - 1 - g;
@@ -210,7 +227,22 @@ function held(): boolean {
 export const dailyShown = (): boolean => held() && isEx();
 /** Whether the step on screen is the last: the last of its part with nothing missed in it so far, or the last of what came back. What the Next of its result is named by. */
 function last(s: DailyRun, k: number): boolean {
-  return k === s.steps.length - 1 && (s.back || !s.marks.some((m, i) => i >= s.from && sessionMiss(m)));
+  return k === s.steps.length - 1 && (s.back || !backOf(s).length);
+}
+/**
+ * What comes back after the last step of the part under way: one step for each question missed in it, where the mix leaves an exercise to ask it in
+ * (`comeBacks`). Made once for the marks as they stand, so that the Next of the last step and what follows it agree.
+ */
+function backOf(s: DailyRun): SessionStep[] {
+  const marks = s.marks.join(",");
+  if (s.backFor && s.backFor.marks === marks) return s.backFor.steps;
+  const missed = new Set(s.steps.filter((x, i) => i >= s.from && !x.again && sessionMiss(s.marks[i])).map(stepKey));
+  // what came back before is asked already: it stands with the plan as a round of its own, so that nothing comes back as the same question twice
+  const before = s.steps.filter((x) => x.again);
+  const plan: SessionPlan = before.length ? { rounds: [...s.plan.rounds, { kind: "pair", cats: [], steps: before }] } : s.plan;
+  const steps = missed.size ? comeBacks(ix(), plan, missed, options()) : [];
+  s.backFor = { marks, steps };
+  return steps;
 }
 
 /** Puts the first step from `k` on that the data still makes on screen (the stages or the terms may have changed since the plan). Whether there was one. */
@@ -229,7 +261,7 @@ function open(k: number): boolean {
         if (!MARKS.includes(grade)) return;
         // (Find an instance keeps such an answer as "pend", as the others keep one that waits for Claude; no check of it comes)
         const mark = (grade === "pend" && st.given.exercise === "instance" ? "open" : grade) as DailyMark;
-        if (s.marks[i] !== mark) { s.marks[i] = mark; if (dailyShown()) render(); }
+        if (s.marks[i] !== mark) { s.marks[i] = mark; if (dailyShown() || (s.end && state.view === DAILY_VIEW)) render(); }
       },
       onNext: ({ skipped }) => { if (skipped && !s.marks[i]) s.marks[i] = "skip"; go(i + 1); },
     };
@@ -246,15 +278,13 @@ function open(k: number): boolean {
 function go(k: number): void {
   const s = state.daily; if (!s) return;
   if (k >= s.steps.length && !s.back) {
-    s.back = true;
-    const missed = new Set(s.steps.filter((x, i) => i >= s.from && !x.again && sessionMiss(s.marks[i])).map(stepKey));
-    // what came back before is asked already: it stands with the plan as a round of its own, so that nothing comes back as the same question twice
-    const before = s.steps.filter((x) => x.again);
-    const plan: SessionPlan = before.length ? { rounds: [...s.plan.rounds, { kind: "pair", cats: [], steps: before }] } : s.plan;
-    const back = missed.size ? comeBacks(ix(), plan, missed, options()) : [];
+    const back = backOf(s);
+    s.back = true; s.backFor = null;
     if (back.length) { s.steps.push(...back); s.marks.push(...back.map((): DailyMark => "")); s.groups.push({ n: back.length, name: DAILY_BACK }); }
   }
-  if (!open(k)) end();
+  if (open(k)) return;
+  // the steps left of the part could not be made (the stages or the terms changed since the plan): what was missed still comes back
+  if (!s.back) go(s.steps.length); else end();
 }
 /** The last step is left: the session counts for the day, its categories are kept for the next plan to pass over, and the last station is in front. */
 function end(): void {

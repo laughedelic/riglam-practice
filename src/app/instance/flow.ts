@@ -11,7 +11,7 @@ import { render, top0 } from "../shell/render.js";
 import { drawInstance, gradeInstance, instanceExample, instanceGraded, instanceKey } from "../../domain/instance.ts";
 import { timeUpView } from "../../domain/sprint.ts";
 import { guidance } from "../practice/guided.ts";
-import { nextGiven } from "../practice/given.ts";
+import { givenRanOut, nextGiven } from "../practice/given.ts";
 import type { InstanceQuestion, InstanceResult } from "../../domain/instance.ts";
 import type { DataIndex } from "../../ai-shared/lookup.ts";
 import type { InstanceDoc, Ui } from "../types.ts";
@@ -62,6 +62,7 @@ export function sayNothing(on = true): void {
 export function timeUpInstance(): void {
   const u = live(); if (!u) return;
   if (!instanceBegun(u)) {
+    givenRanOut();                               // (a miss with nothing kept: a given set's giver hears of it)
     const q = shownSet(), example = q && q.possible ? instanceExample(ix(), q) : null;
     if (q && (example || !q.possible) && timeUpView(guidance("instance")) !== "skip") {
       u.ranOut = true; u.gave = true; u.checked = true; u.ir = { v: "bad", thing: "", from: null, rows: [], example };

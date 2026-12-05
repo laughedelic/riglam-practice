@@ -10,7 +10,7 @@ import { pairStageNow, stageStep } from "../practice/stage-offer.ts";
 import { askedTerm, gradeTerms, unmetNow } from "../practice/stops.ts";
 import { stillAsked } from "../practice/universe.js";
 import { guidance } from "../practice/guided.ts";
-import { givenShown, nextGiven } from "../practice/given.ts";
+import { givenRanOut, givenShown, nextGiven } from "../practice/given.ts";
 import { focusAfterCheck, focusCin, render, top0 } from "../shell/render.js";
 import { switchTo } from "../shell/tabs.js";
 import { drawRelation, examplePair, findId, findPair, gradeFind, nameThing, sameThing } from "../../domain/find.ts";
@@ -86,6 +86,7 @@ export function timeUpName(){
   const u=state.ui; if(!u||!u.find||u.checked||u.step!==0) return;
   if(String(u.wordA||"").trim()&&String(u.wordB||"").trim()) usePair();
   if(u.step===1) return;
+  givenRanOut();                            // (a miss with nothing kept: a given relation's giver hears of it)
   const gave=timeUpView(guidance("find"))==="skip"?null:examplePair(state,state.POOL||[],u.rel,Math.random,state.stages,unmetNow());
   if(gave){ u.gave=gave; u.checked=true; u.open=false; u.pairErr=""; render(); top0(); return; }
   if(!nextGiven(true)) advanceFind();       // a given relation: the one who gave it says what comes
