@@ -111,8 +111,9 @@ export interface NoteData { ix: DataIndex; p: PairLike; terms: Terms }
  * the note then asks for on that side.
  */
 export function placeFacts(f: FactLine, d?: NoteData): { cats: readonly [string | null, string | null]; cls: string; answers: readonly [Answer, Answer]; clash: readonly [boolean, boolean]; open: readonly [string, string] } {
-  // a pair of the learner's own (Find a pair) is one the data cannot judge, so everything about its examples is the tutor's, even when both phenomena are categories
-  if (!d || d.p.own) return { cats: [null, null], cls: "", answers: [f.a.answer, f.b.answer], clash: [false, false], open: [f.a.open ? plain(f.a.say) || "its name does not say" : "", f.b.open ? plain(f.b.say) || "its name does not say" : ""] };
+  // a pair of the learner's own (Find a pair), or one that came with its answer, is one the data does not judge, so everything about its examples is the
+  // tutor's, even when both phenomena are categories
+  if (!d || d.p.own || d.p.carried) return { cats: [null, null], cls: "", answers: [f.a.answer, f.b.answer], clash: [false, false], open: [f.a.open ? plain(f.a.say) || "its name does not say" : "", f.b.open ? plain(f.b.say) || "its name does not say" : ""] };
   const cats = pairCats(d.ix, d.p), neg = negSides(d.p);
   const named = cats[0] && cats[1] ? matchFor(d.ix, f.example, cats, FEATURE.has(cats[0]) || FEATURE.has(cats[1])) : null;
   const vg = named && cats[0] && cats[1] ? vagueVerdict(d.ix, named, f.example, [cats[0], cats[1]], f.cell, d.p.neg) : null;

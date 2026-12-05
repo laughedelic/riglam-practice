@@ -7,6 +7,7 @@ import { drawPlace, gradePlace, placeGrade } from "../../domain/place.ts";
 import { timeUpView } from "../../domain/sprint.ts";
 import { askedTerm, gradeTerms, openNow, unmetNow } from "../practice/stops.ts";
 import { shareNow, stageStep } from "../practice/stage-offer.ts";
+import { ownAttempt } from "../practice/given.ts";
 
 /* ---------- Categories: a thing is shown; tick the categories it is in ---------- */
 // The rules (which things and categories are asked, what is right and why) are in src/domain/place.ts, the offer of another stage in practice/stage-offer.ts; this is the page around them: the
@@ -39,7 +40,8 @@ export const categoriesBegun=u=>u.step>0||u.ticked.length>0||u.i>0;
 /** The way the categories are asked ("all" at once, or "one" by one), kept on this device. It applies at once to a thing that has not been started, and from the next thing otherwise. */
 export function setCategoriesAsk(k){
   state.catsAsk=k==="one"?"one":"all"; store("rd-cats-ask",state.catsAsk);
-  const u=state.ui; if(u&&u.cats&&!u.checked&&!categoriesBegun(u)) u.ask=state.catsAsk;
+  // the thing on screen, and the exercise's own one waiting behind a given question (practice/given.ts)
+  for(const u of new Set([state.ui,ownAttempt().ui])) if(u&&u.cats&&!u.checked&&!categoriesBegun(u)) u.ask=state.catsAsk;
   render();
 }
 
@@ -122,7 +124,7 @@ function finishThing(picked){
   gradeTerms(doc.rows.map(r=>({cat:askedTerm(r.cat),ok:r.yes===r.said})));     // each row grades its category's term (practice/stops.ts)
   stageStep("categories",q.thing.st,u.grade==="ok");     // the run towards an offer of the stages, and the offer when one is due (practice/stage-offer.ts)
   render(); top0();
-  if(!state.db) return;
+  // (kept also where nothing is stored: persist() tells the giver of a given question, and writes only where there is storage)
   u.saveId=doc.pairId; u.doc=/** @type {any} */(doc);       // the stored shape of Categories is not a pair's (types.ts); persist() only reads its keys
   persist(u,"Your answer");
 }

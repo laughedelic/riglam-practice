@@ -12,6 +12,10 @@ import {
 import { gradeInstance, instanceQuestion } from "../../src/domain/instance";
 import { caseQuestionRows, drawPlace, itemRows } from "../../src/domain/place";
 import { CELLS } from "../../src/ai-shared";
+import { instanceBody } from "../../src/ai-shared/instance";
+import { applyInstanceVerdict } from "../../src/domain/instance";
+import { givenPlace, givenQuestion } from "../../src/domain/given";
+import { SESSION_EXERCISES, comeBacks, pairRound, planSession, stepKey } from "../../src/domain/session";
 
 const real = openData as unknown as DrillData;
 const ix = makeIndex(real);
@@ -273,4 +277,64 @@ test("what Claude is told: the category applies a term to one thing, what is sta
   expect(card).toContain('"applies_the_term":{"term":"Cause"}');
   expect(card).toContain("[in the practice items as: the potter who made this clay pot, type Person; stated in the sources: The potter shaped this clay pot");
   expect(card).toContain("[in the practice items as: a dog, type Person; the sources state nothing on whether it is a cause of this clay pot or whether it is an effect of this clay pot, so the app does not grade it there and neither do you]");
+});
+
+test("a daily practice round on a pair about one thing: a thing of the case, the two side by side, and statement by statement, with no syllogism", () => {
+  const o = { stages: upTo(9), rng: seeded(3) };
+  // causes and effects of this clay pot have nothing in common: nothing to name, so a thing is judged; no syllogism says such a category
+  const apart = pairRound(ix, "cpc", "cpe", { ...o, first: "categories", two: "practice" })!;
+  expect(apart.steps.map((s) => s.given.exercise)).toEqual(["categories", "practice", "debate"]);
+  expect(pairRound(ix, "cpc", "cpe", { ...o, first: "instance", two: "debate" })!.steps.map((s) => s.given.exercise), "nothing is both: a thing is judged instead").toEqual(["categories", "practice", "debate"]);
+  const judged = apart.steps[0].given as { exercise: "categories"; thing: string };
+  expect(item(judged.thing).role, judged.thing).toBe(true);
+  for (const s of apart.steps) expect(givenQuestion(ix, s.given, o), stepKey(s)).not.toBeNull();
+  expect(apart.steps.slice(1).map((s) => s.tie)).toEqual(["Two of the categories you just judged " + judged.thing + " by, now side by side.", "The same pair, now statement by statement."]);
+  // a substantial cause is a cause: something can be named, and with Find in the mix the round ends on a pair of the learner's own
+  expect(pairRound(ix, "cpc", "scp", { ...o, first: "instance", two: "debate" })!.steps.map((s) => s.given.exercise)).toEqual(["instance", "practice", "debate"]);
+  expect(pairRound(ix, "cpc", "scp", { ...o, mix: SESSION_EXERCISES, first: "instance", two: "debate", last: "find" })!.steps.map((s) => s.given.exercise)).toEqual(["instance", "debate", "find"]);
+  // with two exercises that can ask it left in the mix, a round of two; with one, none
+  expect(pairRound(ix, "cpc", "cpe", { ...o, mix: ["syllogism", "categories", "practice"] })!.steps.map((s) => s.given.exercise)).toEqual(["categories", "practice"]);
+  expect(pairRound(ix, "cpc", "cpe", { ...o, mix: ["syllogism", "practice"] })).toBeNull();
+  // before the stop of the term a category applies, the pair is in no round
+  expect(pairRound(ix, "cpc", "cpe", { ...o, words: { unmet: new Set(["cpe"]) } })).toBeNull();
+  // the thing of a case is asked about its case first: the given categories and the rest of what the sources state of it, then a few of its classes
+  for (let s = 1; s <= 10; s++) {
+    const q = givenPlace(ix, "the potter who made this clay pot", ["cpc", "cpe"], { stages: upTo(9), rng: seeded(s) })!;
+    const stated = q.rows.filter((r) => groundOf(item("the potter who made this clay pot"), r.cat));
+    expect(stated.map((r) => r.cat), "seed " + s).toEqual(expect.arrayContaining(["cpc", "cpe"]));
+    expect(stated.length, "seed " + s).toBeGreaterThanOrEqual(3);
+    expect(q.rows.length, "seed " + s).toBeLessThanOrEqual(6);
+    for (const r of q.rows) expect(standing(ix, item("the potter who made this clay pot"), r.cat), r.cat).not.toBe("open");
+  }
+  // drawn from the newest stage, a session at stage 7 has a round on cause and effect; what was missed in it comes back only as another exercise can ask it
+  for (let s = 1; s <= 6; s++) {
+    const plan = planSession(ix, { stages: upTo(7), rng: seeded(s), from: "new" }), about = plan.rounds.filter((t) => t.cats.some((id) => ix.CAT[id].listed));
+    expect(about.length, "seed " + s).toBeGreaterThanOrEqual(1);
+    for (const t of about) for (const st of t.steps) {
+      expect(st.given.exercise, "seed " + s).not.toBe("syllogism");
+      for (const back of comeBacks(ix, plan, new Set([stepKey(st)]), { stages: upTo(7), rng: seeded(s) })) expect(["instance", "categories"], stepKey(back)).toContain(back.given.exercise);
+    }
+  }
+});
+
+test("Find an instance, checked by Claude: of a thing the sources say nothing about, Claude is told to leave the category open, and the answer stays unchecked", () => {
+  const q = instanceQuestion(ix, ["cpc"], seeded(1), upTo(9));
+  const view = (text: string) => { const ir = gradeInstance(ix, q, { text }, null, seeded(1)); return { ir, a: { said: text, v: ir.v, thing: ir.thing, from: ir.from, rows: ir.rows.map((r) => ({ label: r.label, answer: r.answer, reason: r.reason, why: r.why })) } }; };
+  // a thing the app knows and the sources say nothing about for this pot, and one the app does not know
+  for (const text of ["a dog", "the kiln this pot was fired in"]) {
+    const { ir, a } = view(text);
+    expect(ir.v, text).toBe("open");
+    const body = instanceBody(ix, q, a);
+    expect(body, text).toContain('"about_one_thing":"It holds only the things the sources state of this one thing.');
+    expect(body, text).toContain(`About one thing: ${JSON.stringify(q.labels[0])} holds only what the sources state of that thing.`);
+    expect(body, text).toContain('end that line with " => unsure"');
+    // Claude's line leaves it open: the result stays unchecked, with Claude's words on the row
+    const after = applyInstanceVerdict(q, ir, q.labels[0] + ": the sources name the clay, the potter and the pot of the moment before, and say nothing of this => unsure")!;
+    expect(after.v, text).toBe("open");
+    expect(after.rows[0]).toMatchObject({ answer: null, by: "claude" });
+  }
+  // what the sources state is the app's to say: no check is asked for it, and the card of a set without such a category has no such line
+  expect(view("the potter").ir.v).toBe("ok");
+  const plain = instanceQuestion(ix, ["form"], seeded(1), upTo(9)), ir = gradeInstance(ix, plain, { text: "a made-up thingamajig" }, null, seeded(1));
+  expect(instanceBody(ix, plain, { said: "a made-up thingamajig", v: ir.v, thing: ir.thing, from: ir.from, rows: [] })).not.toContain("About one thing");
 });

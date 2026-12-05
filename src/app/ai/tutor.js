@@ -13,6 +13,7 @@ import { noteCats } from "../../ai-shared/lookup.ts";
 import { tutorTools } from "../../ai-shared/tools.ts";
 import { answered } from "../sound/play.ts";
 import { askSyllogism } from "../syllogism/tutor.js";
+import { askInstance } from "../instance/tutor.ts";
 import { applyRelationVerdict, applyVerdicts, parseRelationVerdict, parseVerdicts } from "../../domain/verdict.ts";
 import { refreshPath } from "../path/index.tsx";
 
@@ -29,9 +30,12 @@ function applyVerify(text,U,C){
   if(n) saveVerdicts(U,C);
   return n;
 }
-/** Writes the verdicts that settled since the check into the answer's document, with who settled each ("claude", or "course" for the reference examples). */
+/**
+ * Writes the verdicts that settled since the check into the answer's document, with who settled each ("claude", or "course" for the reference examples).
+ * Also where nothing is stored: persist() tells the giver of a given question the grade as it is now, and writes only where there is storage.
+ */
 export function saveVerdicts(U,C){
-  if(!state.db||!U.doc||!U.saveId) return;
+  if(!U.doc||!U.saveId) return;
   for(const c of CELLS){ U.doc.cells[c].verdict=U.res.cells[c].v; if(U.res.cells[c].by) U.doc.cells[c].by=U.res.cells[c].by; }
   if(U.doc.qs) for(const q of U.doc.qs){ const r=U.res.cells[q.c]; q.verdict=r.v; if(r.by) q.by=r.by; }
   U.doc.grade=U.res.overall; U.doc.verifiedAt=new Date().toISOString();
@@ -63,6 +67,7 @@ export function explainByItself(U){
 }
 export async function ask(text,kind,byItself){
   if(state.ui&&state.ui.syllogism) return askSyllogism(text,kind,byItself);   // Syllogisms have their own card (syllogism/tutor.js)
+  if(state.ui&&state.ui.inst) return askInstance(text,kind,byItself);         // and so has Find an instance (instance/tutor.ts)
   const U=state.ui, C=state.cur;                       // the pair this question belongs to, even if you switch tabs meanwhile
   if(!canAsk()||!U||U.ctl) return;
   // the examples known without the AI settle first (known.js), so the question is about the rest; if the learner left the answer meanwhile (Next, or another tab:
@@ -70,13 +75,13 @@ export async function ask(text,kind,byItself){
   if(U.knowing){ await U.knowing; if(U!==state.ui||!canAsk()||U.ctl||(kind==="explain"&&U.explained)) return; }
   const p=C.p, direct=!!state.sample;                  // the host's own model call, or else the app's server
   const quorum=kind==="explain"&&quorumWanted(U);     // the explanation of a checked answer is asked of Quorum, where this server offers it, this device has it on and an example is left to check
-  const body=kind==="explain"?explainAsk(U,!!p.neg):text;
+  const body=kind==="explain"?explainAsk(U,!!p.neg,!!p.carried):text;
   // The server keeps the examples only with `share`, which a page sends where the server said it keeps learned facts and the learner has been told (share-notice.js). The
   // first question that would name examples waits for the learner's answer to the one-time dialog (the answer, yes or no, is kept on the device); a learner who left the
   // answer meanwhile (the dialog covers the page, but a shortcut or the browser's Back may still move the exercise on) is asked nothing for it, as after the lookup above.
   // Without an answer (a browser that could not open the dialog) no example is named.
-  // a pair with a negated side names none: what the server keeps is said of the categories themselves
-  let examples=!direct&&kind==="explain"&&!p.neg&&sharing()?openExamples(U):[];
+  // a pair with a negated side names none: what the server keeps is said of the categories themselves; nor does a pair that came with its answer (a challenge's), which has none
+  let examples=!direct&&kind==="explain"&&!p.neg&&!p.carried&&sharing()?openExamples(U):[];
   if(examples.length&&state.learns&&!state.shareTold){
     await askShare();
     if(U!==state.ui||!canAsk()||U.ctl||(kind==="explain"&&U.explained)) return;

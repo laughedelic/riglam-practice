@@ -4,6 +4,7 @@
 // mean the Relations exercise leave it out (practice/universe.js, answerList). The exercise is drawn by path/instance.tsx.
 import { state } from "../state.js";
 import { persist } from "../practice/answers.js";
+import { explainByItself } from "../ai/tutor.js";
 import { freshUi } from "../practice/queue.js";
 import { catsStageNow, shareNow, stageStep } from "../practice/stage-offer.ts";
 import { gradeTerms, openNow, unmetNow } from "../practice/stops.ts";
@@ -11,6 +12,7 @@ import { render, top0 } from "../shell/render.js";
 import { drawInstance, gradeInstance, instanceExample, instanceGraded, instanceKey } from "../../domain/instance.ts";
 import { timeUpView } from "../../domain/sprint.ts";
 import { guidance } from "../practice/guided.ts";
+import { givenRanOut, nextGiven } from "../practice/given.ts";
 import type { InstanceQuestion, InstanceResult } from "../../domain/instance.ts";
 import type { DataIndex } from "../../ai-shared/lookup.ts";
 import type { InstanceDoc, Ui } from "../types.ts";
@@ -61,12 +63,14 @@ export function sayNothing(on = true): void {
 export function timeUpInstance(): void {
   const u = live(); if (!u) return;
   if (!instanceBegun(u)) {
+    givenRanOut();                               // (a miss with nothing kept: a given set's giver hears of it)
     const q = shownSet(), example = q && q.possible ? instanceExample(ix(), q) : null;
     if (q && (example || !q.possible) && timeUpView(guidance("instance")) !== "skip") {
       u.ranOut = true; u.gave = true; u.checked = true; u.ir = { v: "bad", thing: "", from: null, rows: [], example };
       render(); top0(); return;
     }
-    advanceInstance(); render(); top0(); return;
+    if (!nextGiven(true)) advanceInstance();     // a given set: the one who gave it says what comes
+    render(); top0(); return;
   }
   u.ranOut = true;
   checkInstance();
@@ -85,7 +89,8 @@ export function checkInstance(): void {
     ...(ir.from ? { thing: ir.thing } : {}), grade: GRADE[ir.v], ...(u.ranOut ? { timeout: true } : {}), at: new Date().toISOString(),
   };
   render(); top0();
-  if (!state.db) return;
+  // (kept also where nothing is stored: persist() tells the giver of a given question, and writes only where there is storage)
   u.saveId = doc.pairId; u.doc = doc as never;     // the stored shape of Find an instance is not a pair's (types.ts); persist() only reads its keys
   persist(u, "Your answer");
+  explainByItself(u);     // with Explanations by Claude on Every answer, the check or the explanation comes by itself (instance/tutor.ts)
 }

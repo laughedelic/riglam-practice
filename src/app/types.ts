@@ -21,6 +21,9 @@ import type { KeyHeld } from "../platform/types";
 import type { Look } from "./path/look.ts";
 import type { Rig } from "./sound/courtyard.ts";
 import type { Trail } from "./practice/trail.ts";
+import type { GivenState } from "./practice/given.ts";
+import type { DailyDone, DailyOptions, DailyRun } from "./practice/daily.ts";
+import type { ChallengeNow } from "./practice/challenge.ts";
 
 export type { Pair, PoolEntry, Verdict };
 
@@ -76,6 +79,8 @@ export interface AnswerDoc {
   /** the tutor's explanation, kept with the answer */
   explain?: string;
   verifiedAt?: string;
+  /** the answer to a given question set apart from the progression (a challenge's: practice/given.ts): kept in Review, no part of a run */
+  apart?: boolean;
 }
 export type DebateDoc = AnswerDoc & { mode: "debate"; qs: QuestionDoc[] };
 
@@ -93,10 +98,16 @@ export interface InstanceDoc {
   said: string | null;
   /** the thing as the data names it (a practice item or a reference example); absent when the data does not know it */
   thing?: string;
-  /** right, wrong, or "pend": a thing the data cannot place in every category */
+  /** right, wrong, or "pend": a thing the data cannot place in every category (and Claude has not, or has left a category open) */
   grade: "ok" | "bad" | "pend";
+  /** "claude": Claude judged the categories the data left open, and `grade` is the verdict with Claude's rows (`rows`: each category's answer then, null for one left open) */
+  by?: "claude";
+  rows?: { cat: string; answer: boolean | null; by?: "claude" }[];
   /** Sprint: the time ran out, and what was written stood */
   timeout?: boolean;
+  /** Claude's explanation, and when Claude's verdict came */
+  explain?: string;
+  verifiedAt?: string;
   at: string;
 }
 
@@ -421,7 +432,8 @@ export interface State {
   tab: "practice" | "debate" | "review" | string;
   own: string;
   mode: "loading" | "quiz" | "nodata" | "nodb" | string;
-  view: "chat" | string | null;
+  /** what stands in front of the exercise in its place: Claude's conversation, the last station of Daily practice (practice/daily.ts), or nothing */
+  view: "chat" | "daily" | string | null;
   optsOpen: boolean;
   /** the Path's Settings: the line whose own page is open (path/settings.tsx), or null for the sections */
   optsPage: string | null;
@@ -499,6 +511,30 @@ export interface State {
   /** the Relations answers checked on this page, oldest first: the run towards the offer of a negation step counts them before the database has handed them back (practice/negations.ts) */
   /** what a result that was not shown (a time-up at None) left due: it goes on the next attempt drawn (practice/queue.js, moveOn) */
   carry: { offer: Ui["offer"]; guideDown: Ui["guideDown"] } | null;
+  /** a question that is given, not drawn, on screen in its exercise or set aside (practice/given.ts) */
+  given: GivenState | null;
+  /** Sprint (`blitz`) is as the giver of the question on screen says, not as its exercise's own switch (practice/given.ts) */
+  givenSprint: boolean;
+  /** a session of daily practice under way (practice/daily.ts) */
+  daily: DailyRun | null;
+  /** what the device keeps of the sessions done (`rd-daily`), once it was read */
+  dailyDone: DailyDone | null;
+  /** what a session of daily practice is made of (`rd-daily-mix`, `rd-daily-from`), once it was read */
+  dailyOptions: DailyOptions | null;
+  /** what the roadmap last said of the size of a session (`dailySize`), or null before it said anything */
+  dailySaid: string | null;
+  /** the challenges that everyone gets, as this device has them, by their day (practice/challenge.ts); none: there are none, or this device has no Magic Key */
+  chals: ChallengeNow[];
+  /** the challenges' page stands in for Review (path/challenge.tsx) */
+  chalPage: boolean;
+  /** the id of the challenge open on their page, or null: the latest that waits */
+  chalOpen: string | null;
+  /** the ids of the done challenges brought back from behind the top of their page, until it is opened anew */
+  chalOut: string[];
+  /** the id of the challenge that is done and falls behind the top of their page, while it goes */
+  chalFall: string | null;
+  /** asks the platform to look for another challenge (the roadmap opened), or null where it cannot */
+  chalLook: (() => void) | null;
   relSession: NegResult[];
   /** when the learner last answered the offer of a negation step (a time, `rd-neg-offer`): only answers after it count towards the next offer */
   negOfferAt: string;

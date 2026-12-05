@@ -10,6 +10,7 @@ import { pairStageNow, stageStep } from "../practice/stage-offer.ts";
 import { askedTerm, gradeTerms, unmetNow } from "../practice/stops.ts";
 import { stillAsked } from "../practice/universe.js";
 import { guidance } from "../practice/guided.ts";
+import { givenRanOut, givenShown, nextGiven } from "../practice/given.ts";
 import { focusAfterCheck, focusCin, render, top0 } from "../shell/render.js";
 import { switchTo } from "../shell/tabs.js";
 import { drawRelation, examplePair, findId, findPair, gradeFind, nameThing, sameThing } from "../../domain/find.ts";
@@ -37,7 +38,7 @@ export function advanceFind(not=state.findAsked[state.findAsked.length-1]){
 }
 /** Asks for another, drawn relation instead, while no examples are being written; the words and the examples already written stay (those in a cell the new relation leaves empty go). */
 export function anotherRelation(){
-  const u=state.ui; if(!u||!u.find||u.checked||u.step!==0) return;
+  const u=state.ui; if(!u||!u.find||u.checked||u.step!==0||givenShown()) return;      // a given relation is the one asked (practice/given.ts)
   u.pairErr="";
   useRel(u,asked(drawRelation(state.findAsked,Math.random,u.rel)));
   if(state.cur.p&&state.cur.p.own) state.cur.p.relation=u.rel;
@@ -49,7 +50,7 @@ export function anotherRelation(){
  * Random on a screen with no pair named yet asks for another relation at once; with a pair named the pair keeps the relation it has.
  */
 export function chooseRel(k){
-  const u=state.ui; if(!u||!u.find||u.checked) return;
+  const u=state.ui; if(!u||!u.find||u.checked||givenShown()) return;
   state.findRel=k; try{ if(k) localStorage.setItem("rd-findrel",k); else localStorage.removeItem("rd-findrel"); }catch(e){}
   u.open=false; u.pairErr="";
   if(!k){ if(u.step===0) anotherRelation(); else render(); return; }
@@ -85,9 +86,11 @@ export function timeUpName(){
   const u=state.ui; if(!u||!u.find||u.checked||u.step!==0) return;
   if(String(u.wordA||"").trim()&&String(u.wordB||"").trim()) usePair();
   if(u.step===1) return;
+  givenRanOut();                            // (a miss with nothing kept: a given relation's giver hears of it)
   const gave=timeUpView(guidance("find"))==="skip"?null:examplePair(state,state.POOL||[],u.rel,Math.random,state.stages,unmetNow());
   if(gave){ u.gave=gave; u.checked=true; u.open=false; u.pairErr=""; render(); top0(); return; }
-  advanceFind(); render(); top0();
+  if(!nextGiven(true)) advanceFind();       // a given relation: the one who gave it says what comes
+  render(); top0();
 }
 /** Back to the words of the pair, to change them. */
 export function editPair(){
@@ -106,7 +109,7 @@ export function checkFind(){
   render();
   focusAfterCheck();
   afterCheck(u);
-  if(!state.db) return;
+  // (the document is made also where nothing is stored: persist() tells the giver of a given question, and writes only where there is storage)
   const cells=/** @type {import("../types.ts").AnswerDoc["cells"]} */({});
   for(const c of CELLS) cells[c]={text:(u.cells[c].t||"").trim(), none:REL[u.rel].empty.includes(c)||u.cells[c].none, verdict:u.res.cells[c].v};
   u.saveId=p.id;
@@ -117,7 +120,7 @@ export function checkFind(){
 }
 /** Opens a pair that was skipped (Review, Skipped) at its examples, for the relation that was asked for then (it counts as asked, so the draw after it leaves it out). The relation the learner has picked is not changed. The attempt has an id of its own, as it is the id of the answer: another relation chosen here leaves the skip on the list, and answering that later must not replace this answer. */
 export function resumeFind(pair,rel){
-  switchTo("find");
+  switchTo("find",true);
   const p=JSON.parse(JSON.stringify(pair));       // a copy: the skipped pair stays as it was kept
   p.id=findId();
   // the reference has since left this pair's relation open: it comes back as the learner's own pair, as one named afresh would be (domain/find.ts, findPair). A pair kept
