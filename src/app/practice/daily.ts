@@ -77,9 +77,9 @@ export interface DailyRun {
   sprint: boolean;
   /** what the step on screen (or set aside) was opened with: tells the session's question from another given one */
   hooks: GivenHooks | null;
-  /** what will come back after the last step of the part under way, made for the marks it was made for (`backOf`): the Next of the last step says
+  /** what will come back after the last step of the part under way, made for the marks, stages and terms it was made for (`backOf`): the Next of the last step says
    * "Finish" when nothing will, and the same steps come back as it said */
-  backFor?: { marks: string; steps: SessionStep[] } | null;
+  backFor?: { marks: string; made: readonly unknown[]; steps: SessionStep[] } | null;
 }
 /** What the device keeps of the sessions done. */
 export interface DailyDone {
@@ -230,18 +230,24 @@ function last(s: DailyRun, k: number): boolean {
   return k === s.steps.length - 1 && (s.back || !backOf(s).length);
 }
 /**
+ * Besides the marks, what the steps that come back are made from and may change while the session is under way: the learner's stages, the terms met
+ * and the pool without the pairs skipped. Each is replaced when it changes, never changed in place, so the same objects mean the same steps.
+ */
+const backMadeOf = (): readonly unknown[] => [state.stages, state.intro, unhidden()];
+/**
  * What comes back after the last step of the part under way: one step for each question missed in it, where the mix leaves an exercise to ask it in
- * (`comeBacks`). Made once for the marks as they stand, so that the Next of the last step and what follows it agree.
+ * (`comeBacks`). Made once for the marks and the stages and terms as they stand (`backMadeOf`), so that the Next of the last step and what follows it
+ * agree.
  */
 function backOf(s: DailyRun): SessionStep[] {
-  const marks = s.marks.join(",");
-  if (s.backFor && s.backFor.marks === marks) return s.backFor.steps;
+  const marks = s.marks.join(","), made = backMadeOf();
+  if (s.backFor && s.backFor.marks === marks && s.backFor.made.every((x, i) => x === made[i])) return s.backFor.steps;
   const missed = new Set(s.steps.filter((x, i) => i >= s.from && !x.again && sessionMiss(s.marks[i])).map(stepKey));
   // what came back before is asked already: it stands with the plan as a round of its own, so that nothing comes back as the same question twice
   const before = s.steps.filter((x) => x.again);
   const plan: SessionPlan = before.length ? { rounds: [...s.plan.rounds, { kind: "pair", cats: [], steps: before }] } : s.plan;
   const steps = missed.size ? comeBacks(ix(), plan, missed, options()) : [];
-  s.backFor = { marks, steps };
+  s.backFor = { marks, made, steps };
   return steps;
 }
 
