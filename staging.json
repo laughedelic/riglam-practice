@@ -1,0 +1,72 @@
+{
+  "base": "main",
+  "baseSha": "23bde8e3a38da61d59b364b33f59e7e46dc748f3",
+  "inputs": [
+    "251@845f568fee8b5e23441c2de7cd83d33378cc1cda",
+    "252@9941c880e92e4752a22c918aeb487a83b379cd6e<251",
+    "253@f583872575946408053494db098cd31f737f0ce5<252",
+    "254@d0f824f48e4cab97f449ff3638de00a8ffc057d6<253",
+    "256@ad0db157d8729cc18a33f3ec80e29711855896a7<254",
+    "263@136fcf50790cf0c73c8a3b0f4a9f45b350321344<256",
+    "264@25468e5dc33abe3418f9ecf482ed80cc8227a49c<263"
+  ],
+  "branches": [
+    "claude/project-thread-uossv3",
+    "claude/project-thread-etk41t",
+    "claude/project-thread-uossv3-challenge",
+    "claude/project-thread-uossv3-challenge-answers",
+    "claude/project-thread-uossv3-challenge-timeline",
+    "claude/project-thread-ar5yh0",
+    "claude/project-thread-6oh5ra"
+  ],
+  "pulls": [
+    {
+      "number": 251,
+      "branch": "claude/project-thread-uossv3",
+      "sha": "845f568fee8b5e23441c2de7cd83d33378cc1cda",
+      "title": "chore: give a question to an exercise, groundwork for the class challenge and mixed practice"
+    },
+    {
+      "number": 252,
+      "branch": "claude/project-thread-etk41t",
+      "sha": "9941c880e92e4752a22c918aeb487a83b379cd6e",
+      "title": "feat: daily practice, a session that moves between the exercises",
+      "news": "Daily practice, the new stop on the roadmap: a short session that moves between the exercises by itself."
+    },
+    {
+      "number": 253,
+      "branch": "claude/project-thread-uossv3-challenge",
+      "sha": "f583872575946408053494db098cd31f737f0ce5",
+      "title": "feat: a Challenge, a task that everyone gets, with its stop on the roadmap",
+      "news": "\"Challenge\": the stop in the roadmap's corner, its page, its questions in their exercises, that it does not move the stages and has no clock."
+    },
+    {
+      "number": 254,
+      "branch": "claude/project-thread-uossv3-challenge-answers",
+      "sha": "d0f824f48e4cab97f449ff3638de00a8ffc057d6",
+      "title": "feat: a challenge's question can bring its answer"
+    },
+    {
+      "number": 256,
+      "branch": "claude/project-thread-uossv3-challenge-timeline",
+      "sha": "ad0db157d8729cc18a33f3ec80e29711855896a7",
+      "title": "feat: challenges accumulate on a timeline",
+      "news": "the Challenge entry (not released yet) now describes the timeline: several challenges by day, folded but for the latest, done ones behind the top and pulled back down."
+    },
+    {
+      "number": 263,
+      "branch": "claude/project-thread-ar5yh0",
+      "sha": "136fcf50790cf0c73c8a3b0f4a9f45b350321344",
+      "title": "feat: Claude checks Find an instance",
+      "news": "\"Claude checks Find an instance\" entry added."
+    },
+    {
+      "number": 264,
+      "branch": "claude/project-thread-6oh5ra",
+      "sha": "25468e5dc33abe3418f9ecf482ed80cc8227a49c",
+      "title": "feat: three stages on causes and effects",
+      "news": "Causes and effects: three new stages, 7 to 9, with questions about one thing at a time; the stages on minds are now 10 to 12."
+    }
+  ],
+  "skipped": []
+}
