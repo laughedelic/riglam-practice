@@ -13,6 +13,7 @@ import { noteCats } from "../../ai-shared/lookup.ts";
 import { tutorTools } from "../../ai-shared/tools.ts";
 import { answered } from "../sound/play.ts";
 import { askSyllogism } from "../syllogism/tutor.js";
+import { askInstance } from "../instance/tutor.ts";
 import { applyRelationVerdict, applyVerdicts, parseRelationVerdict, parseVerdicts } from "../../domain/verdict.ts";
 import { refreshPath } from "../path/index.tsx";
 
@@ -66,6 +67,7 @@ export function explainByItself(U){
 }
 export async function ask(text,kind,byItself){
   if(state.ui&&state.ui.syllogism) return askSyllogism(text,kind,byItself);   // Syllogisms have their own card (syllogism/tutor.js)
+  if(state.ui&&state.ui.inst) return askInstance(text,kind,byItself);         // and so has Find an instance (instance/tutor.ts)
   const U=state.ui, C=state.cur;                       // the pair this question belongs to, even if you switch tabs meanwhile
   if(!canAsk()||!U||U.ctl) return;
   // the examples known without the AI settle first (known.js), so the question is about the rest; if the learner left the answer meanwhile (Next, or another tab:
