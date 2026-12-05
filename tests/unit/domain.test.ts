@@ -1717,6 +1717,7 @@ test("a flag says in words what it is on", () => {
   expect(flaggedPart({ part: "explain", n: null })).toBe("Claude’s explanation");
   expect(flaggedPart({ part: "explain", n: "both", caseKey: "answers_r-1" })).toBe("Claude’s note on Both");
   expect(flaggedPart({ part: "explain", n: "bna", caseKey: "debates_q-1" })).toBe("Claude’s note on Q3");
+  expect(flaggedPart({ part: "explain", n: "cat:red things", caseKey: "answers_instance-1" }), "Find an instance: a category by its label").toBe("Claude’s note on red things");
   expect(flaggedPart({ part: "explain", n: "nei", pair: { tab: "debate" } })).toBe("Claude’s note on Q4");
   expect(flaggedPart({ part: "explain", n: "rel" })).toBe("Claude’s note on the relation");
   expect(flaggedPart({ part: "chat", n: "3" })).toBe("Claude’s answer in the chat");

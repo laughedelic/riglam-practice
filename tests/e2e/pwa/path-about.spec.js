@@ -77,8 +77,10 @@ test("an item of What's new opened from the Settings list: its link to Settings 
   await page.getByRole("button", { name: "Version and updates: more" }).click();
   await page.getByRole("button", { name: "Try it" }).first().click();
   await expect(page.locator("#path .ppage.sfull")).toHaveCount(0);   // Settings is closed, and the exercise is there to answer
-  await expect(page.locator("#path .chs .crow").first()).toBeVisible();
-  await page.locator("#path .chs .crow").first().click();
+  // the newest item's exercise: its choices, or the field of Find an instance, there to answer
+  const answer = page.locator("#path .chs .crow, #path #iin").first();
+  await expect(answer).toBeVisible();
+  await answer.click();
 });
 
 test("About Riglam Practice says what the app is and is not, then the source, then where to send feedback", async ({ page }) => {
