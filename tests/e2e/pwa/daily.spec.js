@@ -528,6 +528,29 @@ test("a missed question still comes back when the questions left of the plan can
   expect(back).toBeTruthy();
 });
 
+test("what comes back is made again when the stages change between the result of the last question and its Next", async ({ page }) => {
+  await start(page);
+  const n = (await now(page)).n;
+  await answer(page, "bad");
+  for (let i = 1; i < n - 1; i++) await answer(page, "ok");
+  expect(await now(page)).toMatchObject({ shown: true, at: n - 1 });
+  // the result of the last question: its Next is not "Finish", since the miss will come back
+  await page.evaluate(() => window.__t.daily.run.hooks.onChecked("ok", {}));
+  expect(await page.evaluate(() => window.__t.daily.run.hooks.next)).toBeUndefined();
+  // what was made to come back can no longer be asked (as when the stages changed), and the stages change
+  await page.evaluate(() => {
+    const r = window.__t.daily.run;
+    r.backFor.steps = r.backFor.steps.map((x) => ({ ...x, given: { exercise: "practice", a: "no-such-term", b: "no-such-term" } }));
+    window.__t.setStages([...window.__t.stages]);
+  });
+  await page.evaluate(() => window.__t.daily.run.hooks.onNext({ skipped: false }));
+  const s = await now(page);
+  expect(s).toMatchObject({ ended: false, shown: true, at: n });
+  const back = await page.evaluate(() => window.__t.daily.run.steps.at(-1));
+  expect(back.again).toBe(true);
+  expect(JSON.stringify(back.given)).not.toContain("no-such-term");
+});
+
 test("time up on a question of Find an instance with nothing written is a miss of the session, though the exercise keeps nothing of it", async ({ page }) => {
   // (the time is short: Find an instance asks for a thing in 2 seconds)
   await page.addInitScript(() => { localStorage.setItem("rd-timer", "2000"); localStorage.setItem("rd-guided", JSON.stringify({ instance: "hints" })); });
