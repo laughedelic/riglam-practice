@@ -22,5 +22,13 @@ export function catFacts(ix: DataIndex, cid: string, label: string): Facts | nul
   const c = ix.CAT[cid];
   if (!c) return null;
   if (c.kind === "dudra") return Object.assign({ label, type: c.type }, termFacts(ix, c.term ?? ""));
-  return { label, everyday_category: true, maps_to: c.type };
+  if (!c.listed) return { label, everyday_category: true, maps_to: c.type };
+  // A category about one thing ("causes of this clay pot"): it applies a term to that thing, and holds only what the sources state.
+  // Of the term only the definition goes with it: what the term is mutually inclusive with is said of the term with no "of".
+  const t = c.stop ? ix.DATA.terms[c.stop.slice(c.stop.indexOf(":") + 1)] : null;
+  return {
+    label, everyday_category: true, maps_to: c.type,
+    about_one_thing: "It holds only the things the sources state of this one thing. Of anything else the question is open: the app does not grade it, and you do not settle it.",
+    ...(t ? { applies_the_term: { term: t.name, definition: t.d, ...(t.d_ru ? { definition_ru: t.d_ru } : {}) } } : {}),
+  };
 }

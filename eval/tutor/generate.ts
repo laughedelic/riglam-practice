@@ -33,7 +33,7 @@ export function generatedRows(n: number, seed = 20261029): Row[] {
     const cells = neg ? negateCells(cellsFor(ix, p.catA!, p.catB!), neg) : cellsFor(ix, p.catA!, p.catB!);
     const rel = relOfCells(cells);
     const sense = ix.CAT[p.catA!].sense || ix.CAT[p.catB!].sense, body = ix.DATA.bodySkip.includes(p.catA!) || ix.DATA.bodySkip.includes(p.catB!);
-    const open = ix.DATA.items.filter((it: Item) => leavesOpen(it, p.catA, p.catB) && !(sense && it.comp) && !(body && it.body));
+    const open = ix.DATA.items.filter((it: Item) => !it.role && leavesOpen(ix, it, p.catA, p.catB) && !(sense && it.comp) && !(body && it.body));
     const all = CELLS.flatMap((c) => cells[c].map((it) => ({ c, it })));
     // what goes in a cell: the right kind of thing mostly, else one from another cell, or one the name leaves open
     const fill = (c: CellId): string => {

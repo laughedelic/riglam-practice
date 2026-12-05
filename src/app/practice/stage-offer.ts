@@ -1,7 +1,7 @@
 // The offer of the stages, from the result of any exercise (src/domain/stages.ts, runAfter and stageOffer). The stages are chapters of one
 // list of terms: a stage that brings new terms comes with the first of them, once the stage below has brought all of its own and few enough terms are
-// open (src/domain/intro.ts, nextStageDue). The ladder ends at stage 9: the stages after it are the layers of depth, which the Path offers on a result like
-// any offer (the first once the last answer on each term of stage 9 is right, the others after a run) and the Progression page sets.
+// open (src/domain/intro.ts, nextStageDue). The ladder ends at its twelfth stage (LADDER_TOP): the stages after it are the layers of depth, which the Path offers on a result like
+// any offer (the first once the last answer on each term of the ladder's last stage is right, the others after a run) and the Progression page sets.
 // Every checked answer moves the run at the highest stage that is on, and the exercise's own record: whether it has warmed up, which sets how many of its
 // questions are new, and its right answers, which take its guidance down a level at a time (practice/guided.ts). The next stage comes by itself: when
 // it is due, Next on the result goes to a station of its own that says which stage comes in (and, the first time, what the stages are), `ui.up`; Next from
@@ -61,7 +61,7 @@ export function stageStep(ex: string, st: number, ok: boolean): boolean {
 
 /**
  * How far the highest stage is towards the next one, for the ring in the top bar (src/domain/stages.ts, stageProgress): its new terms with their marks, or the run.
- * The ring is the ladder's: depth is a difficulty of its own (the Progression page), so from stage 9 on it shows stage 9's terms.
+ * The ring is the ladder's: depth is a difficulty of its own (the Progression page), so from the ladder's last stage on it shows that stage's terms.
  */
 export function progressNow(): StageProgress {
   const marks = marksAt(ladderTop(state.stages)), next = marks.length ? nextNow() : undefined;     // as stageStep: a stage without new terms (stage 0) waits for a run
