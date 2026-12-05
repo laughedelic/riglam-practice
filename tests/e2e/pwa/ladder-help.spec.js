@@ -87,13 +87,13 @@ test("on the Path five right relations at the highest stage bring the next stage
   await expect(page.locator("#path .sechead")).toContainText("New stage");
   await expect(page.locator("#path .sechead")).toContainText("0 \u2192 1");
   await expect(up.locator(".cs"), "the stage, by its number").toHaveText("Stage 1 reached");
-  const rings = up.getByRole("group", { name: "Stage 1 of 9" });
-  await expect(rings.locator(".tup-rg"), "the nine stages of course terms as rings, without stage 0").toHaveCount(9);
+  const rings = up.getByRole("group", { name: "Stage 1 of 12" });
+  await expect(rings.locator(".tup-rg"), "the twelve stages of course terms as rings, without stage 0").toHaveCount(12);
   await expect(rings.locator(".tup-rg.now")).toHaveText("1");
   await expect(rings.locator(".tup-rg.done")).toHaveCount(0);
   // every term is settled on a test device: a green segment for each term of every stage (stage 1: form, matter, external form and external matter)
   expect(await rings.locator(".tup-rg").evaluateAll((a) => a.map((r) => [...r.querySelectorAll(".tseg")].map((x) => x.getAttribute("class")).join()))).toEqual([
-    ...[4, 3, 4, 6, 5, 5, 5, 4, 4].map((n) => Array(n).fill("tseg ok").join())]);
+    ...[4, 3, 4, 6, 5, 5, 2, 4, 2, 5, 4, 4].map((n) => Array(n).fill("tseg ok").join())]);
   // the new stage has a halo of its own, and no other has
   await expect(rings.locator(".tup-rg.now .halo")).toHaveCount(1);
   await expect(rings.locator(".tup-rg:not(.now) .halo")).toHaveCount(0);
@@ -102,15 +102,19 @@ test("on the Path five right relations at the highest stage bring the next stage
   await expect(up.locator(".tup-lead")).toContainText("Form and matter, two names for anything physical");
   // a tap on a ring shows its terms in a tooltip over the page, which stays where it is; a second tap on the ring, a tap elsewhere or Escape closes it
   const lead = await up.locator(".tup-lead").boundingBox();
-  await rings.locator(".tup-rg").nth(6).click();
+  await rings.locator(".tup-rg").nth(9).click();
   await expect(up.locator(".tup-rgp .tterms li .ttn")).toHaveText(["Eye consciousness", "Ear consciousness", "Nose consciousness", "Tongue consciousness", "Body consciousness"]);
   expect(await up.locator(".tup-rgp").evaluate((e) => getComputedStyle(e).position), "over the page, not in it").toBe("absolute");
   expect((await up.locator(".tup-lead").boundingBox()).y, "the text under the row does not move").toBe(lead.y);
-  await expect(rings.locator(".tup-rg").nth(6)).toHaveAttribute("aria-expanded", "true");
-  await rings.locator(".tup-rg").nth(8).click();
-  await expect(up.locator(".tup-rgp")).toContainText("Stage 9");
+  await expect(rings.locator(".tup-rg").nth(9)).toHaveAttribute("aria-expanded", "true");
+  // causes and effects, stages 7 to 9: the terms taught of one thing at a time are terms of their stage like any other
+  await rings.locator(".tup-rg").nth(7).click();
+  await expect(up.locator(".tup-rgp")).toContainText("Stage 8");
+  await expect(up.locator(".tup-rgp .tterms li .ttn")).toHaveText(["Direct cause", "Indirect cause", "Direct effect", "Indirect effect"]);
+  await rings.locator(".tup-rg").nth(11).click();
+  await expect(up.locator(".tup-rgp")).toContainText("Stage 12");
   await expect(up.locator(".tup-rgp .tterms li .ttn")).toHaveText(["Ultimate truth", "Specifically characterized phenomenon", "Conventional truth", "Generally characterized phenomenon"]);
-  await rings.locator(".tup-rg").nth(8).click();
+  await rings.locator(".tup-rg").nth(11).click();
   await expect(up.locator(".tup-rgp")).toHaveCount(0);
   await rings.locator(".tup-rg").nth(2).click();
   await expect(up.locator(".tup-rgp")).toHaveCount(1);
@@ -120,7 +124,7 @@ test("on the Path five right relations at the highest stage bring the next stage
   await up.locator(".cs").click();
   await expect(up.locator(".tup-rgp"), "a tap elsewhere closes it").toHaveCount(0);
   await expect(up.locator(".tstop-sech"), "what it adds, and what the stages are").toHaveText(["Topics", "Progression"]);
-  await expect(up, "the first one says what the stages are: stage 1, where the course terms start").toContainText("Stage 0 was everyday things only. The Dudra terms start here: nine stages of them, in three groups of three.");
+  await expect(up, "the first one says what the stages are: stage 1, where the course terms start").toContainText("Stage 0 was everyday things only. The Dudra terms start here: twelve stages of them, in four groups of three.");
   await expect(up).toContainText("The earlier stages stay in the mix.");
   await expect(up, "and how new terms come, at the pace set on the Progression page").toContainText("New terms come one at a time, each with its definition first, at a steady pace (set it on the Progression page).");
   await expect(up, "not the last stage").not.toContainText("This is the last stage.");
@@ -168,13 +172,13 @@ test("on the Path the stage station shows a ring for each stage with a segment f
   await fiveRight(page, () => localStorage.setItem("rd-terms", JSON.stringify({ n: 12, next: 17, terms: {
     form: { box: 3, shows: 1 }, "form:Matter": { box: 3, shows: 1 }, extf: { box: 3, shows: 1 }, "extf:External matter": { box: 3, shows: 1 }, odr: { box: 2, shows: 1, first: 1, won: 1 }, snd: { box: 1, shows: 2, first: 2 } } })));
   await station(page).click();
-  const rings = page.locator("#path .tstage").getByRole("group", { name: "Stage 2 of 9" }).locator(".tup-rg");
+  const rings = page.locator("#path .tstage").getByRole("group", { name: "Stage 2 of 12" }).locator(".tup-rg");
   const cls = (i) => rings.nth(i).locator(".tseg").evaluateAll((a) => a.map((x) => x.getAttribute("class").replace("tseg ", "")));
   expect(await cls(0), "stage 1: right").toEqual(["ok", "ok", "ok", "ok"]);
   expect(await cls(1), "stage 2, the one coming in: its three terms still to come").toEqual(["wait", "wait", "wait"]);
   expect(await cls(2), "stage 3").toEqual(["ok", "miss", "wait", "wait"]);
   expect(await cls(5), "stage 6: five terms").toEqual(["wait", "wait", "wait", "wait", "wait"]);
-  await expect(rings, "the ladder: its layers of depth are not stages here").toHaveCount(9);
+  await expect(rings, "the ladder: its layers of depth are not stages here").toHaveCount(12);
   await expect(rings.nth(2)).toHaveAccessibleName("Stage 3, 1 of 4 new terms answered right");
   await rings.nth(2).click();
   await expect(page.locator("#path .tup-rgp .tterms li .ttn")).toHaveText(["Odor source", "Sound source", "Taste source", "Tangible object source"]);
@@ -259,11 +263,15 @@ test("on the Path the stage station says when a stage begins a group of three, w
   await expect(page.locator("#path .tstage .cs")).toHaveText("Stage 4 reached");
 });
 
-test("on the Path the station of stage 9 says it is the last", async ({ page }) => {
-  const up = await stationOf(page, 9);
-  await expect(up.locator(".cs")).toHaveText("Stage 9 reached");
+test("on the Path the station of stage 7 begins the group of causes and effects, and the station of stage 12 says it is the last", async ({ page }) => {
+  const seven = await stationOf(page, 7);
+  await expect(seven.locator(".cs")).toHaveText("Stage 7 reached");
+  await expect(seven).toContainText("Stage 7 begins the third group of three: causes and effects.");
+  await expect(seven.locator(".tstop-sec + .tup .tterms li .ttn")).toHaveText(["Cause", "Effect"]);
+  const up = await stationOf(page, 12);
+  await expect(up.locator(".cs")).toHaveText("Stage 12 reached");
   await expect(up).toContainText("This is the last stage. Chains of reasoning come after it, as a difficulty of their own: Depth, on the Progression page.");
-  await expect(up, "stage 9 begins no group").not.toContainText("group of three");
+  await expect(up, "stage 12 begins no group").not.toContainText("group of three");
 });
 
 test("on the Path, with Natural progression off, five right relations bring no stage; the switch is on the Progression page and is kept", async ({ page }) => {

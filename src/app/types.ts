@@ -109,7 +109,7 @@ export interface CategoriesDoc {
   thing: string;
   /** a reference example's level, 1 to 4; 1 for a practice item, a plain thing */
   level: number;
-  /** the thing's stage on the learning ladder, 1 to 9; absent in answers from before the stages */
+  /** the thing's stage on the learning ladder as it was numbered when the answer was given; absent in answers from before the stages */
   stage?: number;
   /** every category offered, whether the thing is in it, and what the learner said */
   rows: { cat: string; yes: boolean; said: boolean }[];
@@ -238,6 +238,8 @@ export interface FlagDoc {
 export interface ProgressDoc {
   /** the stages on (`rd-stages`) */
   stages: number[];
+  /** which numbering `stages` is in (src/domain/stages.ts, LADDER): 2 with causes and effects as stages 7 to 9; absent in a copy written on the ladder of nine stages, which is renumbered when it is read */
+  ladder?: number;
   /** the course terms met at their stops (`rd-terms`) */
   terms: Intro;
   /** the step of the negation track (`rd-negation`) */

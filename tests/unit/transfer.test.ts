@@ -131,6 +131,33 @@ describe("what is replaced", () => {
   });
 });
 
+// Causes and effects became stages 7 to 9: a file of version 1 has its stages on the ladder of nine, and they are renumbered as it is read
+// (src/domain/stages.ts, fromNineStages), so an older export opens on the same stages by their new numbers.
+describe("the stages of a file made before causes and effects were stages", () => {
+  const fileOf = (version: number, stages: string) => parseDataFile(JSON.stringify({ format: FORMAT, version, collections: {}, preferences: { "rd-stages": stages, "rd-blitz": "1" } }));
+
+  it("renumbers a version 1 file's stages: the minds and the steps of depth three higher, the new stages on between stage 6 and the minds", () => {
+    expect(VERSION).toBe(2);
+    expect(fileOf(1, "0,1,2,3,4,5,6").preferences["rd-stages"]).toBe("0,1,2,3,4,5,6");
+    expect(fileOf(1, "0,1,2,3,4,5,6,7,8").preferences["rd-stages"]).toBe("0,1,2,3,4,5,6,7,8,9,10,11");
+    expect(fileOf(1, "0,1,2,3,4,5,6,7,8,9,10").preferences["rd-stages"]).toBe("0,1,2,3,4,5,6,7,8,9,10,11,12,13");
+    expect(fileOf(1, "8").preferences["rd-stages"], "one stage alone: only renumbered").toBe("11");
+    expect(fileOf(1, "0,1,2,3,4,5,6,7,8").preferences["rd-blitz"], "the other settings as they were").toBe("1");
+  });
+
+  it("leaves a file of this version as it is, and one without stages too", () => {
+    expect(fileOf(2, "0,1,2,3,4,5,6,7,8").preferences["rd-stages"]).toBe("0,1,2,3,4,5,6,7,8");
+    expect(parseDataFile(JSON.stringify({ format: FORMAT, version: 1, collections: {}, preferences: { "rd-blitz": "1" } })).preferences).toEqual({ "rd-blitz": "1" });
+  });
+
+  it("brings the renumbered stages to a device that has none", async () => {
+    const storage = fakeStorage();
+    const plan = await planImport(newDb(), fileOf(1, "0,1,2,3,4,5,6,7"), { storage });
+    await applyImport(newDb(), plan, { storage });
+    expect(storage.getItem("rd-stages")).toBe("0,1,2,3,4,5,6,7,8,9,10");
+  });
+});
+
 describe("a setting under an earlier name", () => {
   const fileWith = (preferences: Record<string, string>) => parseDataFile(JSON.stringify({ format: FORMAT, version: 1, collections: {}, preferences }));
 

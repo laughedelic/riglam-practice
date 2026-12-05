@@ -81,7 +81,9 @@ const SIT_IDS = Object.keys(SITUATIONS).map(Number) as Situation[];
 // - the `confusable` groups: kinds of things that are mistaken for one another (a color for a shape), for the near misses;
 // - an item's `nosubject`: the page says it in the second person, and "Take you. It follows ..." reads as an order.
 // The rules themselves, and the wording of the sentences, are here.
-const phrasesOf = (ix: DataIndex, id: string): readonly string[] => ix.CAT[id]?.phrases ?? [];
+// a category about one case of cause and effect ("causes of this clay pot") has a phrase for the other exercises and is not drawn here: what is in
+// it is stated thing by thing, and no pervasion among such categories is taken as given
+const phrasesOf = (ix: DataIndex, id: string): readonly string[] => (ix.CAT[id]?.listed ? [] : ix.CAT[id]?.phrases ?? []);
 const hasPhrases = (ix: DataIndex, id: string) => phrasesOf(ix, id).length > 0;
 /**
  * Whether a wording gives the pervasion away: an everyday reason that says the predicate's own word ("an animal because it is a flying
@@ -598,7 +600,7 @@ export function drawSyllogism(ix: DataIndex, st: SyllogismDraw): Syllogism {
   const plan = (open?: ReadonlySet<string>) => {
     const top = open ? 2 : st.level ?? (st.stages ? levelAt(st.stages) : 2);
     const staged = st.stages && SIT_IDS.some((s) => viewOf(ix, s, top, st.stages).all.length > 0) ? st.stages : undefined;
-    const cats = open && termCats(open), asks = (g: Group) => !cats || cats.has(g.pair.r) || cats.has(g.pair.p);
+    const cats = open && termCats(ix, open), asks = (g: Group) => !cats || cats.has(g.pair.r) || cats.has(g.pair.p);
     const whole = (s: Situation) => !(open && st.thesisFirst && SITUATIONS[s].t);
     return { top, staged, asks, usable: (s: Situation) => whole(s) && viewOf(ix, s, top, staged).all.some(asks) };
   };

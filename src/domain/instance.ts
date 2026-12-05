@@ -11,7 +11,7 @@
 import type { Cat, DrillData, Item } from "../ai-shared/data";
 import { matchExamples } from "../ai-shared/examples";
 import type { Example, ExampleIndex } from "../ai-shared/examples";
-import { leavesOpen, matchItem } from "../ai-shared/lookup";
+import { leavesOpen, matchFor } from "../ai-shared/lookup";
 import type { DataIndex } from "../ai-shared/lookup";
 import { catChain, excludes, rung, termPhrase } from "./ladder";
 import { itemRows as placeItemRows } from "./place";
@@ -258,7 +258,7 @@ export function drawInstance(ix: DataIndex, draw: InstanceDraw): InstanceQuestio
 function askSet(ix: DataIndex, draw: InstanceDraw, unmet?: Unmet, open?: ReadonlySet<string>): InstanceQuestion | null {
   const pool = poolOf(ix), rng = draw.rng, fresh = (s: { set: readonly string[] }) => !draw.avoid?.has(keyOf(s.set));
   const top = draw.stages ? topStage(draw.stages) : Infinity;
-  const lean = open && termCats(open);
+  const lean = open && termCats(ix, open);
   const at = <T extends Staged>(sets: readonly T[]) => sets.filter((s) => s.st <= top && !(unmet?.size && s.set.some((c) => unmet.has(c))) && (!lean || s.set.some((c) => lean.has(c))));
   const choose = <T extends Staged>(sets: readonly T[], w: (s: T) => number = () => 1) => (weighted(sets.filter(fresh), w, rng) ?? weighted(sets, w, rng))?.set;
   const one = at(pool.one), two = at(pool.two), apart = pool.apart.map(at).filter((g) => g.length), three = at(pool.three), threeApart = at(pool.threeApart);
@@ -307,7 +307,8 @@ function reasonOf(ix: DataIndex, cls: readonly string[], cat: Cat, label: string
 
 // the list leaves a whole thing out of the sense objects (its color or its sound is one; whether the thing is one is a question of its own), a body out of the categories skipped for it,
 // and a feature its name does not say ("a wooden chair" may be red); a person, a permanent thing or what does not exist waits for the hold's stage in a physical category
-const untold = (it: Item, cat: Cat) => leavesOpen(it, cat.id) ? "“" + it.n + "” leaves open whether it is " + catPhrase(cat)
+const untold = (ix: DataIndex, it: Item, cat: Cat) => it.may?.includes(cat.id) ? "“" + it.n + "” leaves open whether it is " + catPhrase(cat)
+  : leavesOpen(ix, it, cat.id) ? "whether it is " + catPhrase(cat) + " is not settled here"   // nothing is stated of it for a category about one case
   : (it.comp && cat.sense) || it.body ? "whether " + (it.comp && cat.sense ? "a whole thing" : "a body") + " is " + catPhrase(cat) + " is left open here"
   : "whether it is " + catPhrase(cat) + " is left for a later stage";
 
@@ -321,7 +322,7 @@ export function itemRows(ix: DataIndex, it: Item, cats: readonly string[], label
   return cats.map((c, i) => {
     const row = { cat: c, label: labels[i] ?? ix.CAT[c].labels[0] }, r = told.get(c);
     if (loose && FEATURE.has(c) && inUniverse(ix, it, c, c)) return { ...row, answer: null, reason: "“" + loose + "” leaves open whether it is " + catPhrase(ix.CAT[c]), why: "" };
-    return r ? { ...row, answer: r.answer, reason: r.reason, why: r.why } : { ...row, answer: null, reason: untold(it, ix.CAT[c]), why: "" };
+    return r ? { ...row, answer: r.answer, reason: r.reason, why: r.why } : { ...row, answer: null, reason: untold(ix, it, ix.CAT[c]), why: "" };
   });
 }
 
@@ -359,11 +360,11 @@ export interface InstanceResult {
  * ("ball") comes back `loose` where a category is about a feature (a color, a material), since the name does not say which (`itemRows`).
  */
 export function nameOf(ix: DataIndex, cats: readonly string[], text: string, ex?: ExampleIndex | null): { item: Item; loose?: boolean } | { exs: Example[] } | null {
-  const item = matchItem(ix, text, true);
+  const item = matchFor(ix, text, cats, true);
   if (item) return { item };
   const found = ex ? matchExamples(ex, text) : [];
   if (found.some((e) => e.ne || e.cls?.length)) return { exs: found };
-  const alias = matchItem(ix, text);
+  const alias = matchFor(ix, text, cats);
   return alias ? { item: alias, loose: cats.some((c) => FEATURE.has(c)) } : null;
 }
 

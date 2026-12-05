@@ -4,8 +4,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { expect, test } from "vitest";
-import { CELLS, FIND_OPEN_NOTE, NEG_CELL, REL, REVIEW_OPEN_NOTE, cardBody, explainAsk, isNeg, leftOpenSince, makeIndex, pairCats, negLabel, negLine, negSides, plainLabel, readReviewAnswer, refOf, reviewRequest } from "../../src/ai-shared";
-import type { CellId, DrillData, RelKey } from "../../src/ai-shared";
+import { CELLS, FIND_OPEN_NOTE, NEG_CELL, REL, REVIEW_OPEN_NOTE, cardBody, explainAsk, isNeg, leftOpenSince, makeIndex, pairCats, negLabel, negLine, negSides, plainLabel, readReviewAnswer, refOf, reviewRequest, standing } from "../../src/ai-shared";
+import type { Cat, CellId, DrillData, RelKey } from "../../src/ai-shared";
 import {
   FEATURE, RECENT_MAX, AUTO_FLAGS, applyVerdicts, autoFlagOf, decideFlag, factNote, fitOf, flagAnswerRef, flagAsked, flagStateText, flaggedPart, noteParts, buildPool, cellsFor, chooseEntry, deriveRel, grade, gradeDebate, gradeOf, inUniverse, isMiss, judgeText, makePair,
   negateCells, nextPair, pairKey, parseFactLine, parseVerdicts, pick, placeFacts, relOfCells, summarize, termLine, cellFor, cellOfFacts, disputeText, divided, quorumDisputes, quorumRows, readings,
@@ -22,7 +22,7 @@ import { GUIDE_RIGHT, LOWER_CREDIT, NO_TERMS, STAGE_LONGER, STAGE_STREAK_MAX, ca
 import type { MissKind, StageRun } from "../../src/domain";
 import { drawPlace, itemRows, placeThings } from "../../src/domain/place";
 import { normLevels, upTo } from "../../src/ai-shared";
-import { lastOn, learnerStages } from "../../src/domain/stages";
+import { LADDER, fromNineStages, lastOn, learnerStages } from "../../src/domain/stages";
 import { FACTS_EPOCH, factKey, learn, opinionOf, ruleSide, servable } from "../../src/domain";
 import type { Answer, FactRow, Opinion, Ruling } from "../../src/domain";
 import { knownLine, openExamples, referenceLines, wholeFirst } from "../../src/domain";
@@ -661,7 +661,10 @@ const realPool = buildPool(rix);
 
 test("every category of the real data is in the pool, and the relations of the pool follow its items", () => {
   const inPool = new Set(realPool.flatMap((e) => [e.a, e.b]));
-  expect(real.cats.filter((c) => !inPool.has(c.id)).map((c) => c.id), "categories that are never drawn").toEqual([]);
+  // a category about one thing with no partner in the sources is asked in Categories and Find an instance alone (`pairs`, none)
+  const alone = (c: Cat) => !!c.pairs && !c.pairs.length;
+  expect(real.cats.filter((c) => !inPool.has(c.id) && !alone(c)).map((c) => c.id), "categories that are never drawn").toEqual([]);
+  expect(real.cats.filter(alone).map((c) => c.id), "the substantial causes of this table: the sources name no other cause of it").toEqual(["sct"]);
   expect(new Set(realPool.map((e) => e.r))).toEqual(new Set(["mi", "con", "3", "4"]));
   for (const e of realPool.filter((e) => e.a !== e.b)) {
     const r = relOfCells(cellsFor(rix, e.a, e.b));
@@ -669,9 +672,9 @@ test("every category of the real data is in the pool, and the relations of the p
   }
 });
 
-test("the real data: stages from 0 to 9, open qualities only of everyday categories and never also stated, contrasts of listed items", () => {
+test("the real data: stages from 0 to 12, open qualities only of everyday categories and never also stated, contrasts of listed items", () => {
   const ids = new Set(real.cats.map((c) => c.id)), everyday = new Set(real.cats.filter((c) => c.kind === "everyday").map((c) => c.id));
-  const stage = (st: unknown) => Number.isInteger(st) && (st as number) >= 0 && (st as number) <= 9;
+  const stage = (st: unknown) => Number.isInteger(st) && (st as number) >= 0 && (st as number) <= 12;
   expect(real.cats.filter((c) => !stage(c.st)).map((c) => c.id)).toEqual([]);
   expect(real.items.filter((i) => !stage(i.st)).map((i) => i.n)).toEqual([]);
   for (const it of real.items) {
@@ -700,13 +703,14 @@ test("the real data: a thing whose name leaves the cell's quality open is asked 
 });
 
 test("the stages that are on: a stored value, switching one, the highest, and the old levels a device kept", () => {
-  expect(STAGES.map((s) => s.n)).toEqual(upToStage(12));
-  expect(MAX_STAGE).toBe(12);
+  expect(STAGES.map((s) => s.n)).toEqual(upToStage(15));
+  expect(MAX_STAGE).toBe(15);
   expect(STAGES.every((s) => s.name && s.adds)).toBe(true);
-  expect(STAGES.filter((s) => s.group).map((s) => s.n), "three groups of three").toEqual([1, 4, 7]);
+  expect(STAGES.filter((s) => s.group).map((s) => s.n), "four groups of three").toEqual([1, 4, 7, 10]);
+  expect(STAGES.filter((s) => s.group).map((s) => s.group)[2], "causes and effects, between what exists and the minds").toBe("Causes and effects");
   expect(DEFAULT_STAGES).toEqual([0]);
   expect(normStages("0,1")).toEqual([0, 1]);
-  expect(normStages("3, 1,1,13,x")).toEqual([1, 3]);
+  expect(normStages("3, 1,1,16,x")).toEqual([1, 3]);
   expect(normStages([9, 2])).toEqual([2, 9]);
   for (const bad of ["", "-1", "x,y", null, undefined, 7, []]) expect(normStages(bad), String(bad)).toEqual([0]);
   expect(topStage([1, 4, 2])).toBe(4);
@@ -714,9 +718,9 @@ test("the stages that are on: a stored value, switching one, the highest, and th
   expect(toggleStage([1, 2, 3], 2)).toEqual([1, 3]);
   expect(toggleStage([2], 2), "the last stage on stays on").toEqual([2]);
   // a device that drew the reference examples by level keeps every stage up to its top level's: level 1 is the ladder, each level after it a step of depth
-  expect(stagesOfLevels([1])).toEqual(upToStage(9));
-  expect(stagesOfLevels([1, 3])).toEqual(upToStage(11));
-  expect(stagesOfLevels([4])).toEqual(upToStage(12));
+  expect(stagesOfLevels([1])).toEqual(upToStage(12));
+  expect(stagesOfLevels([1, 3])).toEqual(upToStage(14));
+  expect(stagesOfLevels([4])).toEqual(upToStage(15));
   expect(stagesOfLevels([]), "nothing kept: a new device").toEqual([0]);
   expect(stagesOfLevels([0, 7])).toEqual([0]);
   // the levels themselves stay for the reference examples' own field and the tutor's lookup
@@ -747,12 +751,22 @@ test("a term is introduced before it is asked about: everyday questions first, t
   expect(stageTerms(rix, 2)).toEqual(["col", "shape", "vis"]);
   expect(stageTerms(rix, 3)).toEqual(["snd", "odr", "tst", "tng"]);
   expect(stageTerms(rix, 4), "a division right after its parent").toEqual(["elem", "earth", "water", "fire", "wind", "arisen"]);
-  expect(stageTerms(rix, 9), "named terms of their own stage").toEqual(["ft:Ultimate truth", "ft:Specifically characterized phenomenon", "perm:Conventional truth", "perm:Generally characterized phenomenon"]);
-  expect(stageTerms(rix, 10), "the steps of depth open no categories").toEqual([]);
-  // a named term of a later stage than its category waits whatever the stages: its words stay out of its category's questions until its stop
-  const LATER = ["ft:Manifest phenomenon", "ft:Ultimate truth", "ft:Specifically characterized phenomenon", "perm:Conventional truth", "perm:Generally characterized phenomenon", "intf:Internal matter"];
+  expect(stageTerms(rix, 7), "cause and effect: two more names of functional things").toEqual(["ft:Cause", "ft:Effect"]);
+  // a term taught of one thing at a time (direct cause: of this clay pot, of this smoke) has one stop, where the first category that applies it stands
+  const OF = ["of:Direct cause", "of:Indirect cause", "of:Direct effect", "of:Indirect effect", "of:Substantial cause", "of:Cooperative condition"];
+  expect(stageTerms(rix, 8)).toEqual(OF.slice(0, 4));
+  expect(stageTerms(rix, 9)).toEqual(OF.slice(4));
+  expect(stageTerms(rix, 10), "the minds come after causes and effects").toEqual(["eye", "ear", "nose", "tongue", "bodyc"]);
+  expect(stageTerms(rix, 12), "named terms of their own stage").toEqual(["ft:Ultimate truth", "ft:Specifically characterized phenomenon", "perm:Conventional truth", "perm:Generally characterized phenomenon"]);
+  expect(stageTerms(rix, 13), "the steps of depth open no categories").toEqual([]);
+  // a named term of a later stage than its category waits whatever the stages: its words stay out of its category's questions until its stop.
+  // So does a term taught of one thing, and with it the categories that apply it ("causes of this clay pot" waits for the stop of cause)
+  const CASES = real.cats.filter((c) => c.stop).map((c) => c.id);
+  expect(CASES.length).toBe(18);
+  const NAMED = ["ft:Cause", "ft:Effect", "ft:Manifest phenomenon", "ft:Ultimate truth", "ft:Specifically characterized phenomenon", "perm:Conventional truth", "perm:Generally characterized phenomenon"];
+  const LATER = [...NAMED, "intf:Internal matter", ...OF, ...CASES];
   let it = freshIntro();
-  expect([...unmet(rix, it, [0])], "at stage 0 only the named terms, every one").toEqual([...LATER.slice(0, 5), "form:Matter", "extf:External matter", "intf:Internal matter"]);
+  expect([...unmet(rix, it, [0])], "at stage 0 only the named terms, every one, and what waits with them").toEqual([...NAMED, "form:Matter", "extf:External matter", "intf:Internal matter", ...OF, ...CASES]);
   const now = (on: number[]) => [...unmet(rix, it, on)].filter((k) => !LATER.includes(k));
   expect(introduced(it, rix.CAT.form!)).toBe(false);
   expect(introduced(it, real.cats.find((c) => c.kind === "everyday")!), "an everyday category needs no stop").toBe(true);
@@ -936,20 +950,21 @@ test("matter, external matter and internal matter: a stop and a segment each, af
   const T0 = "2026-10-24T12:00:00.000Z";
   // the data: each named term is mutually inclusive with its category's term, and said by the category's own words
   const named = real.cats.flatMap((c) => (c.named ?? []).map((n) => ({ c, n })));
-  expect(named.map(({ c, n }) => c.id + ":" + n.term)).toEqual(["ft:Manifest phenomenon", "ft:Ultimate truth", "ft:Specifically characterized phenomenon", "perm:Conventional truth", "perm:Generally characterized phenomenon", "form:Matter", "extf:External matter", "intf:Internal matter"]);
+  expect(named.map(({ c, n }) => c.id + ":" + n.term)).toEqual(["ft:Cause", "ft:Effect", "ft:Manifest phenomenon", "ft:Ultimate truth", "ft:Specifically characterized phenomenon", "perm:Conventional truth", "perm:Generally characterized phenomenon", "form:Matter", "extf:External matter", "intf:Internal matter"]);
   for (const { c, n } of named) {
     expect(real.terms[c.term!]!.mi, n.term).toContain(n.term);
     for (const w of n.words) expect([...c.labels, ...(c.phrases ?? [])], n.term).toContain(w);
   }
   expect(stopCat(rix, "form:Matter")).toMatchObject({ id: "form:Matter", kind: "dudra", term: "Matter", labels: ["matter"], phrases: ["matter"], st: 1 });
   expect(stopCat(rix, "intf:Internal matter")).toMatchObject({ term: "Internal matter", st: 6 });
-  expect(stopCat(rix, "ft:Manifest phenomenon"), "a named term of its own, later stage").toMatchObject({ term: "Manifest phenomenon", st: 8 });
-  expect(stopCat(rix, "perm:Conventional truth")).toMatchObject({ term: "Conventional truth", st: 9 });
+  expect(stopCat(rix, "ft:Manifest phenomenon"), "a named term of its own, later stage").toMatchObject({ term: "Manifest phenomenon", st: 11 });
+  expect(stopCat(rix, "perm:Conventional truth")).toMatchObject({ term: "Conventional truth", st: 12 });
+  expect(stopCat(rix, "ft:Cause"), "cause: a name of functional things, from stage 7").toMatchObject({ term: "Cause", labels: ["causes"], st: 7 });
   expect(stopCat(rix, "form:Nothing"), "no such named term").toBeNull();
   expect(stopCat(rix, "form"), "a category is its own").toBe(rix.CAT.form);
   expect(stageTerms(rix, 6)).toEqual(["intf", "intf:Internal matter", "sp", "sense", "ment"]);
-  expect(stageTerms(rix, 7)).toEqual(["eye", "ear", "nose", "tongue", "bodyc"]);
-  expect(stageTerms(rix, 9)).toEqual(["ft:Ultimate truth", "ft:Specifically characterized phenomenon", "perm:Conventional truth", "perm:Generally characterized phenomenon"]);
+  expect(stageTerms(rix, 10)).toEqual(["eye", "ear", "nose", "tongue", "bodyc"]);
+  expect(stageTerms(rix, 12)).toEqual(["ft:Ultimate truth", "ft:Specifically characterized phenomenon", "perm:Conventional truth", "perm:Generally characterized phenomenon"]);
   // the word a question says decides which of the two it grades, a negated one too
   expect(["matter", "Matter", "non-(matter)", "non-matter", "forms", "physical things", null].map((w) => askedKey(rix, "form", w))).toEqual(["form:Matter", "form:Matter", "form:Matter", "form:Matter", "form", "form", "form"]);
   expect(askedKey(rix, "extf", "external matter")).toBe("extf:External matter");
@@ -1177,36 +1192,55 @@ test("the pace sets how many terms may be open before a new one waits: careful t
   expect(nextStageDue(rix, met, on, 3)).toBe(true);
 });
 
-test("the ladder ends at stage 9: the stages after it are the steps of depth, set apart from the ladder", () => {
+test("the ladder ends at stage 12: the stages after it are the steps of depth, set apart from the ladder", () => {
   const all = upToStage(MAX_STAGE);
-  expect(LADDER_TOP).toBe(9);
-  expect(STAGES.filter((s) => s.n > LADDER_TOP).map((s) => s.n)).toEqual([10, 11, 12]);
-  expect([depthOf([1, 2]), depthOf(upToStage(9)), depthOf(upToStage(10)), depthOf(all)]).toEqual([0, 0, 1, 3]);
-  expect([ladderTop([1, 2, 3]), ladderTop(all), ladderTop([11])]).toEqual([3, 9, 9]);
-  expect(ladderOf(all)).toEqual(upToStage(9));
-  expect(ladderOf([11]), "only steps of depth on: the ladder's top").toEqual([9]);
-  expect([depthOpen(upToStage(8)), depthOpen(upToStage(9)), depthOpen([3, 10])]).toEqual([false, true, true]);
-  expect(withDepth(upToStage(9), 2)).toEqual(upToStage(11));
-  expect(withDepth(all, 0)).toEqual(upToStage(9));
-  expect(withDepth([2, 5, 9], 1), "the ladder's stages as they were").toEqual([2, 5, 9, 10]);
-  expect(withDepth(upToStage(9), 9)).toEqual(all);
-  expect(withDepth(upToStage(5), 2), "not before stage 9").toEqual(upToStage(5));
-  // the steps of depth go with stage 9: left on without it, the ring would stand at 9 while the stages say 5
-  const left = [0, 1, 2, 3, 4, 5, 10];
-  expect(learnerStages(left), "kept stages lose a step of depth left on without stage 9").toEqual(upToStage(5));
-  expect(learnerStages("0,1,2,3,4,5,10")).toEqual(upToStage(5));
-  expect([learnerStages([11]), learnerStages([9, 11]), normStages(left)], "steps of depth alone stay; the draw takes any set").toEqual([[11], [9, 11], left]);
-  expect(toggleStage(upToStage(10), 9), "stage 9 off takes the depth with it").toEqual(upToStage(8));
-  expect(toggleStage(upToStage(10), 4), "a stage below keeps it").toEqual([0, 1, 2, 3, 5, 6, 7, 8, 9, 10]);
+  expect(LADDER_TOP).toBe(12);
+  expect(STAGES.filter((s) => s.n > LADDER_TOP).map((s) => s.n)).toEqual([13, 14, 15]);
+  expect([depthOf([1, 2]), depthOf(upToStage(12)), depthOf(upToStage(13)), depthOf(all)]).toEqual([0, 0, 1, 3]);
+  expect([ladderTop([1, 2, 3]), ladderTop(all), ladderTop([14])]).toEqual([3, 12, 12]);
+  expect(ladderOf(all)).toEqual(upToStage(12));
+  expect(ladderOf([14]), "only steps of depth on: the ladder's top").toEqual([12]);
+  expect([depthOpen(upToStage(11)), depthOpen(upToStage(12)), depthOpen([3, 13])]).toEqual([false, true, true]);
+  expect(withDepth(upToStage(12), 2)).toEqual(upToStage(14));
+  expect(withDepth(all, 0)).toEqual(upToStage(12));
+  expect(withDepth([2, 5, 12], 1), "the ladder's stages as they were").toEqual([2, 5, 12, 13]);
+  expect(withDepth(upToStage(12), 9)).toEqual(all);
+  expect(withDepth(upToStage(5), 2), "not before stage 12").toEqual(upToStage(5));
+  // the steps of depth go with stage 12: left on without it, the ring would stand at 12 while the stages say 5
+  const left = [0, 1, 2, 3, 4, 5, 13];
+  expect(learnerStages(left), "kept stages lose a step of depth left on without stage 12").toEqual(upToStage(5));
+  expect(learnerStages("0,1,2,3,4,5,13")).toEqual(upToStage(5));
+  expect([learnerStages([14]), learnerStages([12, 14]), normStages(left)], "steps of depth alone stay; the draw takes any set").toEqual([[14], [12, 14], left]);
+  expect(toggleStage(upToStage(13), 12), "stage 12 off takes the depth with it").toEqual(upToStage(11));
+  expect(toggleStage(upToStage(13), 4), "a stage below keeps it").toEqual([0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
   expect(toggleStage(left, 6), "switched from a list that had it left").toEqual(upToStage(6));
-  expect(toggleStage([9, 10], 9), "the last stage of the ladder on stays on, depth or not").toEqual([9, 10]);
-  expect([lastOn([9, 10], 9), lastOn([8, 9, 10], 9), lastOn([2], 2), lastOn([2], 3)]).toEqual([true, false, true, false]);
+  expect(toggleStage([12, 13], 12), "the last stage of the ladder on stays on, depth or not").toEqual([12, 13]);
+  expect([lastOn([12, 13], 12), lastOn([11, 12, 13], 12), lastOn([2], 2), lastOn([2], 3)]).toEqual([true, false, true, false]);
   // the ring of the ladder: on its last stage it shows the terms, and no stage comes after it
-  const marks = stageTerms(rix, 9).map((id) => ({ id, mark: "ok" as const }));
-  expect(stageProgress(freshRun(), upToStage(9), marks, undefined, LADDER_TOP)).toMatchObject({ top: 9, next: null, shows: "terms", frac: 0, full: false });
-  expect(stageProgress(freshRun(), upToStage(9), marks), "without term stops: stage 10 after a run").toMatchObject({ next: 10, shows: "run" });
-  // the offer of the first step: the rule of stage 9's terms, as for a stage
-  expect(stageOffer({ up: STAGE_STREAK, down: 0 }, upToStage(9), { n: 4, right: true, just: false }, "words")).toEqual({ kind: "up", stage: 10 });
+  const marks = stageTerms(rix, 12).map((id) => ({ id, mark: "ok" as const }));
+  expect(stageProgress(freshRun(), upToStage(12), marks, undefined, LADDER_TOP)).toMatchObject({ top: 12, next: null, shows: "terms", frac: 0, full: false });
+  expect(stageProgress(freshRun(), upToStage(12), marks), "without term stops: stage 13 after a run").toMatchObject({ next: 13, shows: "run" });
+  // the offer of the first step: the rule of stage 12's terms, as for a stage
+  expect(stageOffer({ up: STAGE_STREAK, down: 0 }, upToStage(12), { n: 4, right: true, just: false }, "words")).toEqual({ kind: "up", stage: 13 });
+});
+
+// Causes and effects became stages 7 to 9 after devices had kept their stages on a ladder of nine (minds 7 to 9, depth 10 to 12): a list kept
+// then is renumbered once, where it is read (the device's own, a synced copy without `ladder`, an exported file of version 1).
+test("a list of stages kept on the ladder of nine is renumbered: the minds and the steps of depth three higher, the new stages on where they lie between", () => {
+  expect(LADDER).toBe(2);
+  expect(fromNineStages("0,1,2,3,4,5,6"), "below the new stages: as it was").toEqual(upToStage(6));
+  expect(fromNineStages(upToStage(9)), "the whole old ladder: the whole new one").toEqual(upToStage(12));
+  expect(fromNineStages(upToStage(12)), "with depth").toEqual(upToStage(15));
+  expect(fromNineStages("0,1,2,3,4,5,6,7"), "stage 6 and a stage of the minds on: causes and effects come on between them").toEqual(upToStage(10));
+  expect(fromNineStages([8]), "one stage alone, a choice: only renumbered").toEqual([11]);
+  expect(fromNineStages([3, 9, 10]), "no stage 6: nothing comes on").toEqual([3, 12, 13]);
+  expect(fromNineStages([11]), "steps of depth alone stay alone").toEqual([14]);
+  expect(fromNineStages([6, 10]), "depth is not a stage of the minds").toEqual([6, 13]);
+  expect(fromNineStages("6, 7,x,13,-1,2.5"), "what is no stage of that ladder is dropped").toEqual([6, 7, 8, 9, 10]);
+  for (const bad of ["", null, undefined, {}, 7]) expect(fromNineStages(bad), String(bad)).toEqual([]);
+  // what comes out is a list of this ladder as it is kept
+  expect(learnerStages(fromNineStages(upToStage(10)))).toEqual(upToStage(13));
+  expect(learnerStages(fromNineStages([]))).toEqual([0]);
 });
 
 test("negations open from stage 2, and a result suggests them from stage 3 while fewer terms are open than the pace allows", () => {
@@ -1245,7 +1279,7 @@ test("a stage with new terms is reached with the answer that makes the last answ
   expect(terms(it)).toEqual({ n: 3, right: true, just: true });
   expect(offer(it), "the answer that completes the stage brings the next one, with no run on top").toEqual({ kind: "up", stage: 3 });
   expect([...openTerms(rix, it, on)], "Form, met at stage 1 and not asked yet").toEqual(["form"]);
-  expect(stageMarks(rix, it, 10), "stages 10 to 12 add no terms: the run moves them").toEqual([]);
+  expect(stageMarks(rix, it, 13), "stages 13 to 15 add no terms: the run moves them").toEqual([]);
   // a stage whose terms were right before (the learner stayed longer, or came back down to it): a run of right answers, as on a stage without
   const later = afterQuestion(it, [{ cat: "form", ok: true }], T0);
   expect(terms(later)).toEqual({ n: 3, right: true, just: false });
@@ -1331,7 +1365,8 @@ test("a new exercise starts with review: a quarter of its questions new at the h
 });
 
 test("the pair draw shares the review among the stages below the highest, not among the pairs, and puts few pairs of two everyday categories in front of a learner with course terms", () => {
-  const everyday = (e: { a: string; b: string }) => rix.CAT[e.a].kind === "everyday" && rix.CAT[e.b].kind === "everyday";
+  // a category about one thing that applies a term ("causes of this clay pot") is a course category here: its pairs are what its stage teaches
+  const everyday = (e: { a: string; b: string }) => [e.a, e.b].every((id) => rix.CAT[id].kind === "everyday" && !rix.CAT[id].stop);
   const mix = (on: number[], newShare?: number) => {
     const stageOf = new Map(poolAt(rix, realPool, on).map((e) => [pairKey(e), e.st]));
     const by: Record<number, number> = {}; let plain = 0;
@@ -1431,7 +1466,7 @@ test("the real data: a pair is new at the stage where both categories are open a
   expect(pairStage(rix, "form", "vis", [3]), "the things of a stage below count, on or off").toBe(3);
   expect(pairStage(rix, "form", "extf", upToStage(5))).toBeNull();
   expect(pairStage(rix, "form", "extf", upToStage(6))).toBe(6);
-  for (const top of [1, 3, 4, 5, 8]) {
+  for (const top of [1, 3, 4, 5, 7, 8, 9, 11]) {
     const on = upToStage(top), pool = poolAt(rix, realPool, on);
     expect(pool.length, `stages 1 to ${top}`).toBeGreaterThan(100);
     expect(new Set(pool.map((e) => e.r)), `every relation comes up at stages 1 to ${top}`).toEqual(new Set(["mi", "con", "3", "4"]));
@@ -1445,8 +1480,14 @@ test("the real data: a pair is new at the stage where both categories are open a
   // a set, not a ceiling: stages 1 and 3 draw the pairs new at either, never one new at stage 2
   const skip = poolAt(rix, realPool, [1, 3]);
   expect(skip.some((e) => e.st === 3) && skip.some((e) => e.st === 1) && !skip.some((e) => e.st === 2)).toBe(true);
-  expect(poolAt(rix, realPool, upToStage(8)).length, "by stage 8 every pair is in").toBe(realPool.length);
-  expect(poolAt(rix, realPool, [9]), "a stage the practice list has nothing new at draws no pair of its own").toEqual([]);
+  expect(poolAt(rix, realPool, upToStage(11)).length, "by stage 11 every pair is in").toBe(realPool.length);
+  expect(poolAt(rix, realPool, [12]), "a stage the practice list has nothing new at draws no pair of its own").toEqual([]);
+  // causes and effects: each of the three stages has pairs of its own, about one thing
+  for (const st of [7, 8, 9]) {
+    const own = poolAt(rix, realPool, [st]);
+    expect(own.length, "stage " + st).toBeGreaterThan(3);
+    for (const e of own) expect(rix.CAT[e.a].listed || rix.CAT[e.b].listed, pairKey(e)).toBe(true);
+  }
 });
 
 test("the real data: the next pair comes from the stages that are on, about half of it new at the highest, with things of those stages", () => {
@@ -2271,11 +2312,11 @@ test("placeByClass: passes over classes the data does not have, and leaves out a
 });
 
 test("drawable: confirmed and textbook examples of the stages that are on, never a commentator's", () => {
-  // an example without a stage of its own is at its level's: level 1 is stage 8, level 2 the first step of depth (stage 10)
-  expect(drawable({ cf: "confirmed", lv: 2 }, [8, 10])).toBe(true);
-  expect(drawable({ cf: "textbook", lv: 1 }, [8, 10])).toBe(true);
-  expect(drawable({ cf: "textbook", lv: 3 }, [8, 10])).toBe(false);
-  expect(drawable({ cf: "textbook", lv: 1 }, [10, 11])).toBe(false);
+  // an example without a stage of its own is at its level's: level 1 is stage 11, level 2 the first step of depth (stage 13)
+  expect(drawable({ cf: "confirmed", lv: 2 }, [11, 13])).toBe(true);
+  expect(drawable({ cf: "textbook", lv: 1 }, [11, 13])).toBe(true);
+  expect(drawable({ cf: "textbook", lv: 3 }, [11, 13])).toBe(false);
+  expect(drawable({ cf: "textbook", lv: 1 }, [13, 14])).toBe(false);
   expect(drawable({ cf: "textbook", lv: 3, st: 2 }, [1, 2])).toBe(true);
   expect(drawable({ cf: "commentator", lv: 1 }, upToStage(MAX_STAGE))).toBe(false);
   expect(drawable({ lv: 1 }, upToStage(MAX_STAGE))).toBe(false);
@@ -2879,7 +2920,8 @@ test("the real data: the pool asks no open pair, and keeps the pairs a class or 
   expect(pool.get("clothes|intf")).toBe("con");
   expect(pool.get("extf|furn")).toBe("3");
   expect(pool.get("extf|tree")).toBe("3");
-  expect(rx.DATA.items.filter((i) => i.c.includes("tree")).every((i) => !i.c.includes("wooden") && i.may?.includes("wooden"))).toBe(true);
+  // (a tree's name leaves it open; of a tree named by its part in one case, "this oak tree of the moment before", nothing is stated)
+  expect(rx.DATA.items.filter((i) => i.c.includes("tree")).every((i) => !i.c.includes("wooden") && standing(rx, i, "wooden") === "open")).toBe(true);
   // internal form and the sense objects: the hierarchy states neither that they overlap nor that they are apart (the color of a person's
   // skin), so nothing is asked; a physical sense power does not appear to the senses, and stays apart from them
   for (const c of ["col", "shape", "vis", "snd", "odr", "tst", "tng", "elem", "earth", "water", "fire", "wind", "arisen", "expr"]) {

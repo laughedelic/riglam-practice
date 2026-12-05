@@ -3,7 +3,8 @@
 import { qPlain, QCELL } from "./debate";
 import { catFacts, termFacts } from "./facts";
 import type { Facts } from "./facts";
-import { categoryOf, classNames, leavesOpen, matchItem, noteCats, pairCats } from "./lookup";
+import { categoryOf, classNames, groundsOf, matchFor, noteCats, pairCats, standing } from "./lookup";
+import type { Item } from "./data";
 import type { DataIndex } from "./lookup";
 import { termNamed } from "./mentions";
 import { CELLS, REL, cellLabel, negSides, plainLabel, refOf } from "./relations";
@@ -56,14 +57,22 @@ export function finePoints(ix: DataIndex, catIds: readonly (string | null | unde
 const verdictOf=(ix: DataIndex, r: { v: string; vague?: readonly string[] }): string =>
   r.vague?.length?"open (the example's name does not say whether it is "+r.vague.map(c=>ix.CAT[c]?.phrases?.[0]??"one of the "+(ix.CAT[c]?.labels[0]??c)).join(" or whether it is ")+"; the app has asked the learner to name it)":r.v;
 
-/** The practice-item tag of an example the learner wrote: its name and type, and the qualities of the pair its name leaves open, whatever the page's verdict on the cell (a cell already marked wrong has none). */
-const listedAs=(ix: DataIndex, it: NonNullable<ReturnType<typeof matchItem>>, p: PairLike, text: string): string => {
+/**
+ * The practice-item tag of an example the learner wrote: its name and type, the qualities of the pair its name leaves open, the categories of
+ * the pair for which nothing is stated of it (a category about one thing holds only what the sources state), and the grounds the data states,
+ * whatever the page's verdict on the cell (a cell already marked wrong has none).
+ */
+const listedAs=(ix: DataIndex, it: Item, p: PairLike, text: string): string => {
+  const cats=noteCats(ix,p), say=(c: string)=>ix.CAT[c]?.phrases?.[0]??"one of the "+(ix.CAT[c]?.labels[0]??c);
   // Words that name the item only through an alias ("an apple" for "a red apple") are shorter than the item: its type holds, its color,
   // shape, material or other detail is not what the learner wrote. The page leaves such a quality to the learner's own words (placeFacts).
   // The item's name is left out: it is what carried the color ("a red apple") and is no use to a tutor that may take only the type.
-  if(!matchItem(ix,text,true)) return " [the learner's words are an alias for a practice item, type "+it.t+". Take only that type from it, never its color, shape, material, temperature or other details: judge the learner's own words, and a quality they do not name is open]";
-  const open=noteCats(ix,p).filter(c=>leavesOpen(it,c));
-  return " [in the practice items as: "+it.n+", type "+it.t+(open.length?"; its name leaves open whether it is "+open.map(c=>ix.CAT[c]?.phrases?.[0]??"one of the "+(ix.CAT[c]?.labels[0]??c)).join(" or whether it is "):"")+"]";
+  if(!matchFor(ix,text,cats,true)) return " [the learner's words are an alias for a practice item, type "+it.t+". Take only that type from it, never its color, shape, material, temperature or other details: judge the learner's own words, and a quality they do not name is open]";
+  const open=cats.filter(c=>it.may?.includes(c)), unstated=cats.filter(c=>!it.may?.includes(c)&&standing(ix,it,c)==="open"), grounds=groundsOf(it,cats);
+  return " [in the practice items as: "+it.n+", type "+it.t+
+    (open.length?"; its name leaves open whether it is "+open.map(say).join(" or whether it is "):"")+
+    (unstated.length?"; the sources state nothing on whether it is "+unstated.map(say).join(" or whether it is ")+", so the app does not grade it there and neither do you":"")+
+    (grounds.length?"; stated in the sources: "+grounds.join(" "):"")+"]";
 };
 
 /** The fine points of the pair's two categories as the tail of the card; empty when there are none. */
@@ -97,7 +106,7 @@ export function cardBody(ix: DataIndex, p: PairLike, u: AnswerView): string {
     const lines=QCELL.map((c,i)=>{
       const a=ans[i], r=u.res.cells[c];
       const said=a.say==="accept"?"ACCEPT"+(a.timeout?" (time ran out, which counts as accepting)":""):a.say==="why"?"WHY"+(a.text?" with the example "+JSON.stringify(a.text):" without an example"):"nothing (time ran out)";
-      const it=a.text?matchItem(ix,a.text):null;
+      const it=a.text?matchFor(ix,a.text,noteCats(ix,p)):null;
       return "- Q"+(i+1)+" ("+qPlain(i)+") counter-example cell: "+cellLabel(c,p)+"; learner said "+said+
         (it?listedAs(ix,it,p,a.text??""):"")+"; reference "+refTxt(c)+"; app verdict "+verdictOf(ix,r);
     }).join("\n");
@@ -111,7 +120,7 @@ ${lines}`;
     const rel=REL[u.rel as RelKey], own=!!p.own;
     const lines=CELLS.map(c=>{
       const none=rel.empty.includes(c)||u.cells[c].none, t=u.cells[c].t.trim(), r=u.res.cells[c];
-      const it=t?matchItem(ix,t):null;
+      const it=t?matchFor(ix,t,noteCats(ix,p)):null;
       return "- "+cellLabel(c,p)+": learner wrote "+(none?"NONE":(t?JSON.stringify(t):"(blank)"))+
         (it?listedAs(ix,it,p,t):"")+
         "; reference "+(own?"none, for you to decide":refTxt(c))+"; app verdict "+verdictOf(ix,r);
@@ -125,7 +134,7 @@ ${lines}`;
   } else {
     const lines=CELLS.map(c=>{
       const none=REL[u.rel as RelKey].empty.includes(c)||u.cells[c].none, t=u.cells[c].t.trim(), r=u.res.cells[c];
-      const it=t?matchItem(ix,t):null;
+      const it=t?matchFor(ix,t,noteCats(ix,p)):null;
       return "- "+cellLabel(c,p)+": learner wrote "+(none?"NONE":(t?JSON.stringify(t):"(blank)"))+
         (it?listedAs(ix,it,p,t):"")+
         "; reference "+refTxt(c)+"; app verdict "+verdictOf(ix,r);
@@ -158,18 +167,18 @@ export function negLine(p: Pick<PairLike, "a" | "b" | "neg">, own = false): stri
 
 /**
  * How the tutor speaks to a learner at a stage of the learning ladder (src/domain/stages.ts): in everyday words alone at stage 0, in everyday words
- * while the categories of form are new (stages 1 to 4), quoting the definitions once the course's established bases open (5 to 7), and as for the
- * course from stage 8 on (no line).
+ * while the categories of form are new (stages 1 to 4), quoting the definitions once the course's established bases open (5 to 10: the bases, causes
+ * and effects, the sense minds), and as for the course from stage 11 on (no line).
  */
 export function stageLine(stage: number | undefined): string {
-  if (stage === undefined || stage < 0 || stage >= 8) return "";
+  if (stage === undefined || stage < 0 || stage >= 11) return "";
   const how = stage === 0
     ? "a beginner who knows everyday words and has met no Dudra term yet: explain in everyday words, and leave out the Dudra terms"
     : stage <= 4
     ? "a beginner who knows everyday words and has just met the categories of form: explain in everyday words, name a Dudra term once, and leave out further Dudra terms"
     : "a learner who has just met the established bases: explain with the definitions, quoted from the card, and keep further terms for when they are asked about";
   return `
-Learner: at stage ${stage} of 9, ${how}.`;
+Learner: at stage ${stage} of 12, ${how}.`;
 }
 
 /** The first message of a tutor chat: the standing instructions, the card, and the fine points. */

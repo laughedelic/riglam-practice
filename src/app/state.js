@@ -5,7 +5,7 @@ import { normLevels } from "../ai-shared/examples.ts";
 import { FIND_RELS } from "../domain/find.ts";
 import { OPEN_CAP, normIntro, normPace } from "../domain/intro.ts";
 import { normLangs } from "../domain/languages.ts";
-import { DEFAULT_STAGES, freshRun, learnerStages, normExRuns, normGuided, normRun, stagesOfLevels } from "../domain/stages.ts";
+import { DEFAULT_STAGES, LADDER, freshRun, fromNineStages, learnerStages, normExRuns, normGuided, normRun, stagesOfLevels } from "../domain/stages.ts";
 import { normPerEx } from "../domain/per-exercise.ts";
 import { TIME_KEY, TIME_KINDS, defaultTimes, readTime } from "../domain/sprint.ts";
 
@@ -166,17 +166,20 @@ try{ state.stageRun=normRun(localStorage.getItem("rd-stage-run")); state.exRuns=
 // the course terms met at their stops, part of the progression (practice/progress.ts); without a record the terms are met one at a time from the start
 try{ const t=localStorage.getItem("rd-terms"); if(t!==null) state.intro=normIntro(t); }catch(e){}
 // A device used before the ladder keeps what it had: its levels of the reference examples (also ones an import brings), or level 1, their default, become
-// the stages up to that level's (level 1 is the ladder's last, stage 9), so its pairs and things stay as they were. `rd-ladder` marks a device that has started with the
+// the stages up to that level's (level 1 is the ladder's last stage), so its pairs and things stay as they were. `rd-ladder` marks a device that has started with the
 // ladder, so that its own settings later do not make it look like an old one; a new device writes no stages until it chooses, and an import can bring them.
+// It also says which numbering the stages kept here are in (domain/stages.ts, LADDER): "1" is the ladder of nine stages, whose stages 7 to 12 are 10 to 15
+// now that causes and effects are stages 7 to 9. Such a device's stages are renumbered once, here. (An import renumbers an old file's, store/transfer.ts.)
 try{
-  const v=localStorage.getItem("rd-stages");
-  if(v!==null) state.stages=learnerStages(v);     // a step of depth left on without stage 9 goes (domain/stages.ts)
+  let v=localStorage.getItem("rd-stages");
+  if(v!==null&&localStorage.getItem("rd-ladder")==="1"){ v=fromNineStages(v).join(","); localStorage.setItem("rd-stages",v); }
+  if(v!==null) state.stages=learnerStages(v);     // a step of depth left on without the ladder's last stage goes (domain/stages.ts)
   else {
     const old=localStorage.getItem("rd-exlevels");
     const before=old!==null||(localStorage.getItem("rd-ladder")===null&&Object.keys(localStorage).some(k=>k.startsWith("rd-")));
     if(before){ state.stages=stagesOfLevels(old!==null?normLevels(old):[1]); localStorage.setItem("rd-stages",state.stages.join(",")); localStorage.setItem("rd-stages-kept","1"); }
   }
-  localStorage.setItem("rd-ladder","1");
+  localStorage.setItem("rd-ladder",String(LADDER));
   state.stageLean=Math.max(0,+(localStorage.getItem("rd-stage-lean")||0)||0);
   state.stagesKept=localStorage.getItem("rd-stages-kept")==="1";
   state.syllogismEveryday=localStorage.getItem("rd-syllogism-level")==="1";

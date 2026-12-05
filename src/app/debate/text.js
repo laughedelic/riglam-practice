@@ -1,6 +1,6 @@
 import { state } from "../state.js";
 import { NOT, QCELL, QMINE, qPlain } from "../../ai-shared/debate.ts";
-import { american } from "../../ai-shared/lookup.ts";
+import { american, catByLabel } from "../../ai-shared/lookup.ts";
 
 /* ---------- debate: the four questions ---------- */
 // The learner is the defender. The challenger asks four questions about A and B; each is answered Accept or Why?
@@ -43,7 +43,12 @@ export const Wd=()=>WORDINGS[state.wording];
 export const termSing=x=>singular(x==="A"?state.cur.p.a:state.cur.p.b);
 // the chip and the first word of its term stay on one line
 /** A category label in the singular, with its article ("memories" -> "a memory"). */
-export const singular=lab=>SING[american(lab)]||negSingular(lab)||lab.replace(/^(\w+) things$/,"a $1 thing");
+export const singular=lab=>SING[american(lab)]||aboutOne(lab)||negSingular(lab)||lab.replace(/^(\w+) things$/,"a $1 thing");
+// a category about one thing ("causes of this clay pot") is said in the singular as the data has it ("a cause of this clay pot"): its names follow the thing, so no table holds them
+function aboutOne(lab){
+  const c=state.LABELIDX?state.CAT[catByLabel(state,lab)||""]:null;
+  return c&&c.listed&&c.labels.includes(american(lab))&&c.phrases&&c.phrases[0]||"";
+}
 // a negated label ("non-products", "non-(wooden things)", "non-wooden things", the negation track) in the singular: "a non-product", "a non-(wooden thing)", "a non-wooden thing", "non-food"
 function negSingular(lab){
   const m=/^non-\((.+)\)$/.exec(lab)||/^non-(.+)$/.exec(lab); if(!m) return "";

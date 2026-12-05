@@ -638,9 +638,11 @@ test("src/ai-shared imports only itself and touches nothing of the app or the br
   }
 });
 
-test("stageLine: the tutor is told about a learner at stage 0 too, on a ladder of nine, and nothing from stage 8 on", () => {
-  expect(stageLine(0)).toMatch(/^\nLearner: at stage 0 of 9, a beginner .* no Dudra term yet/);
-  expect(stageLine(3)).toMatch(/at stage 3 of 9, a beginner .* categories of form/);
+test("stageLine: the tutor is told about a learner at stage 0 too, on a ladder of twelve, and nothing from stage 11 on", () => {
+  expect(stageLine(0)).toMatch(/^\nLearner: at stage 0 of 12, a beginner .* no Dudra term yet/);
+  expect(stageLine(3)).toMatch(/at stage 3 of 12, a beginner .* categories of form/);
   expect(stageLine(6)).toMatch(/established bases/);
-  for (const s of [undefined, -1, 8, 12]) expect(stageLine(s), String(s)).toBe("");
+  expect(stageLine(9), "causes and effects").toMatch(/at stage 9 of 12, a learner .* established bases/);
+  expect(stageLine(10), "the sense minds").toMatch(/at stage 10 of 12/);
+  for (const s of [undefined, -1, 11, 15]) expect(stageLine(s), String(s)).toBe("");
 });

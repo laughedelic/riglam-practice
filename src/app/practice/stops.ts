@@ -37,8 +37,8 @@ export function gradeTerms(graded: { cat: string | null | undefined; ok: boolean
  * `labels`: the pair's, so that a side said as "matter" grades matter.
  */
 export const gradePair = (cats: (string | null | undefined)[], ok: boolean, labels: (string | null | undefined)[] = []) => gradeTerms(pairGraded(ix(), cats, ok, labels));
-/** The term a question grades for a category said with this word: a named term's key ("matter": form:Matter), else the category (src/domain/intro.ts, askedKey). */
-export const askedTerm = (cat: string | null | undefined, word: string | null | undefined): string | null | undefined => (cat && state.DATA ? askedKey(ix(), cat, word) : cat);
+/** The term a question grades for a category said with this word: a named term's key ("matter": form:Matter), for a category about one thing the stop that introduces it, else the category (src/domain/intro.ts, askedKey). */
+export const askedTerm = (cat: string | null | undefined, word?: string | null): string | null | undefined => (cat && state.DATA ? askedKey(ix(), cat, word) : cat);
 /** The stop that Next would take now (the one `takeStop` would put on the answer on screen), or null: for a station that says what comes after it. */
 export function dueStop(): Stop | null {
   const u = state.ui; if (!state.intro || !state.DATA || !u || u.stop) return null;
