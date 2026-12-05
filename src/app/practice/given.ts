@@ -7,7 +7,8 @@
 //   - Next from its result, and Skip, draw nothing: they ask the one who gave it (`onNext`), which opens the question after it or closes. With nothing said,
 //     the exercise's own attempt comes back.
 //   - When its answer is kept (checked, and again when what Claude says changes it, also after the question was left), the one who gave it is told the
-//     grade (`onChecked`).
+//     grade (`onChecked`); a time-up with nothing answered, which Find an instance and Find a pair keep nothing of, is told as a wrong answer
+//     (`givenRanOut`).
 //   - Its clock can be the giver's (`sprint`): Sprint is then on or off for it as the giver says, whatever its exercise's own switch is, and the stopwatch
 //     switched while it is on screen is the giver's to keep (`givenSprint`, `sprintGiven`).
 //   - The one who gives it may set it apart from the progression (`apart`: no term graded, no run moved, no stop or stage after it) and put a mark
@@ -189,6 +190,14 @@ export function nextGiven(skipped = false): boolean {
   if (g.hooks.onNext) g.hooks.onNext({ skipped });
   if (state.given === g && g.on) closeGiven();
   return true;
+}
+/**
+ * Time ran out on the given question on screen with nothing answered, where its exercise keeps no answer for that (Find an instance, Find a pair): it is
+ * a miss all the same, and the one who gave it is told so, as of a wrong answer.
+ */
+export function givenRanOut(): void {
+  const g = live();
+  if (g && g.on && g.hooks.onChecked) g.hooks.onChecked("bad", {});
 }
 /**
  * An answer is kept (practice/answers.js, persist, before it is saved): when it is a given question's, the one who gave it is told, also when the question

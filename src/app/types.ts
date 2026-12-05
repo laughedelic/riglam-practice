@@ -519,6 +519,8 @@ export interface State {
   dailyDone: DailyDone | null;
   /** what a session of daily practice is made of (`rd-daily-mix`, `rd-daily-from`), once it was read */
   dailyOptions: DailyOptions | null;
+  /** what the roadmap last said of the size of a session (`dailySize`), or null before it said anything */
+  dailySaid: string | null;
   /** the challenges that everyone gets, as this device has them, by their day (practice/challenge.ts); none: there are none, or this device has no Magic Key */
   chals: ChallengeNow[];
   /** the challenges' page stands in for Review (path/challenge.tsx) */
