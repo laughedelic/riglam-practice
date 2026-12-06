@@ -12,6 +12,7 @@ import type { Pull } from "./gesture.ts";
 import type { ScanPlan } from "./scan.tsx";
 import { refreshPath, renderPath } from "./index.tsx";
 import { openThen } from "./relayout.ts";
+import { ThreadOver } from "./daily.tsx";
 import { CASE, PairNode, SkipMark, Star, caseQ, pairOf, u0 } from "./parts.tsx";
 import { Scroll } from "./scroll.tsx";
 import { Foot, PreStation, PullCtx, SkipSide, Station, VoiceField, pathNote } from "./shell.tsx";
@@ -48,7 +49,8 @@ function openCase(i: number) { const u = u0(); u.ci = i; u.pall = false; render(
 function nothing(c: CellId, pull: Pull) { if (!mayBeEmpty(c)) return; const x = u0().cells[c]; x.t = ""; x.none = true; render(); commit(pull); }
 
 /** The strip under the top bar: the pair with its relation, folded; pull it anywhere (or tap it) to look back at `full`, the steps done. While it is
- *  unfolded, a touch anywhere outside it folds it again, and a pull down on it goes one step back to the pair before (back.tsx). */
+ *  unfolded, a touch anywhere outside it folds it again, and a pull down on it goes one step back to the pair before (back.tsx). A question of a session of
+ *  Daily practice has the session's row at its top, folded or not (path/daily.tsx). */
 function Strip({ rel, full }: { rel: RelKey; full: ComponentChildren }) {
   const u = u0(), g = useRef<{ y0: number; moved: boolean } | null>(null), box = useRef<HTMLDivElement>(null), open = !!u.pstrip;
   const set = (o: boolean) => { u.pstrip = o; refreshPath(); };
@@ -66,6 +68,7 @@ function Strip({ rel, full }: { rel: RelKey; full: ComponentChildren }) {
       if (d > 14 && !u.pstrip) { set(true); s.y0 = e.clientY; } else if (d < -14 && u.pstrip) { set(false); s.y0 = e.clientY; }
     }}
     onPointerUp={(e) => { const s = g.current; g.current = null; if (s && !s.moved && !(e.target as Element).closest(".knob")) set(!u.pstrip); }} onPointerCancel={() => { g.current = null; }}>
+    <ThreadOver strip />
     <div class="fold2 compact"><div><Sx cls="walked"><PairNode rel={rel} right={<><Star /><SkipMark /></>} /></Sx></div></div>
     <div class="fold2 full"><div>{full}</div></div>
     <span class="pullr"><span class="gtip">{open ? "slide up to return" : "pull to look back"}</span><Knob label={open ? "Fold the earlier steps" : "Open the earlier steps"} onClick={() => set(!u.pstrip)} /></span>
@@ -78,7 +81,7 @@ export function StripPair({ q }: { q: string }) {
     <St d={<span class="ab">A</span>} cls="pairst sm"><span class="tn">{p.a}</span></St>
     <St d={<span class="ab">B</span>} cls="pairst sm"><span class="tn">{p.b}</span><p class="pq">{q}</p></St></Sx>;
 }
-/** The heading while the keyboard is up: the pair node, larger; with examples tucked above, it pulls down to show them. */
+/** The heading while the keyboard is up: the pair node, larger; with examples tucked above, it pulls down to show them. Over the pair, a session's row (path/daily.tsx). */
 function KHead({ rel, title }: { rel: RelKey; title: string }) {
   const g = useRef<number | null>(null);
   const above = () => { const sc = document.querySelector<HTMLElement>("#path .pscroll"); if (sc) sc.scrollTo({ top: 0, behavior: "smooth" }); };
@@ -86,7 +89,7 @@ function KHead({ rel, title }: { rel: RelKey; title: string }) {
     onPointerDown={(e) => { if ((e.currentTarget as HTMLElement).classList.contains("hasabove")) g.current = e.clientY; }}
     onPointerMove={(e) => { if (g.current === null) return; if (e.clientY - g.current > 12) { g.current = null; above(); } }}
     onPointerUp={() => { g.current = null; }} onPointerCancel={() => { g.current = null; }}>
-    <PairNode rel={rel} right={<span class="pnx">{title}</span>} />
+    <ThreadOver /><PairNode rel={rel} right={<span class="pnx">{title}</span>} />
     <span class="pullr kpull"><span class="gtip kabt" /><button type="button" class="knob" aria-label="Show the examples written above" onMouseDown={(e) => e.preventDefault()} onClick={above}><span class="mk"><Icon n="chev" /></span></button></span>
   </div>;
 }
