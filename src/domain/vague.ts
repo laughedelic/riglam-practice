@@ -2,7 +2,6 @@
 // not to be, until the name says which ("a black car"). The practice list marks what an item's name leaves open (`may`, docs/DATA.md); such
 // an example is neither right nor wrong, and the page asks for the word that settles it, the same answer every time, without the tutor.
 import type { Item } from "../ai-shared/data";
-import { leavesOpen } from "../ai-shared/lookup";
 import type { DataIndex } from "../ai-shared/lookup";
 import { NEG_CELL } from "../ai-shared/relations";
 import type { CellId, Neg } from "../ai-shared/relations";
@@ -33,7 +32,8 @@ export function withQuality(name: string, word: string): string {
  */
 export function openSides(ix: DataIndex, it: Item, a: string, b: string): readonly [boolean, boolean] {
   if (!inUniverse(ix, { ...it, may: undefined }, a, b)) return [false, false];
-  return [leavesOpen(it, a), leavesOpen(it, b)];
+  // only what the name leaves open: a category nothing is stated for (a listed one) has no word that would settle it
+  return [!!it.may?.includes(a), !!it.may?.includes(b)];
 }
 
 // the word a name needs for the side to be what the cell needs: the category's own for a yes, for a no another of its kind that the name leaves

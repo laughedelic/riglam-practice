@@ -1,7 +1,7 @@
 // "Place a thing" (src/domain/place.ts): which categories a reference example or a practice item is offered against, the answer and the
 // reason of each, the draw by stage, the grading of the ticks, and the offers of another stage. Invented data and examples, and the open data.
 import { expect, test } from "vitest";
-import { makeIndex } from "../../src/ai-shared";
+import { makeIndex, standing } from "../../src/ai-shared";
 import type { DrillData, Example } from "../../src/ai-shared";
 import { buildPool } from "../../src/domain";
 import { drawPlace, gradeNarrow, gradePlace, placeGrade, placeNarrow, plainRows, placeQuestionRows, placeRows } from "../../src/domain/place";
@@ -42,7 +42,7 @@ const ix = () => makeIndex({
   bodySkip: [],
 } as unknown as DrillData);
 
-// a reference example of the course with the export's stage, its level's on the exporter's ladder (level 1 there is stage 6, the course's words, which is stage 8 here)
+// a reference example of the course with the export's stage, its level's on the exporter's ladder (level 1 there is stage 6, the course's words, which is stage 11 here)
 const ex = (n: string, cls: string[], lv: number, extra: object = {}) => ({ n, cls, lv, st: lv + 5, cf: "confirmed", k: "thing", ...extra }) as Example & { st: number };
 const wall = ex("a blue wall", ["Color"], 1);
 const answers = (rows: { cat: string; answer: boolean }[]) => Object.fromEntries(rows.map((r) => [r.cat, r.answer]));
@@ -108,25 +108,25 @@ test("drawPlace: only examples a cell takes, of the stages that are on, each sta
     for (let s = 0; s < n; s++) { const q = drawPlace(data, items, { stages, rng: seeded(s), avoid }); if (q) out[q.thing.n] = (out[q.thing.n] ?? 0) + 1; }
     return out;
   };
-  expect(Object.keys(drawn([8])).sort()).toEqual(["a blue wall", "a round plate"]);
-  const two = drawn([8, 10]);
+  expect(Object.keys(drawn([11])).sort()).toEqual(["a blue wall", "a round plate"]);
+  const two = drawn([11, 13]);
   expect(Object.keys(two).sort()).toEqual(["a blue wall", "a hard text", "a round plate"]);
   expect(two["a hard text"], "a stage with one thing is drawn as often as one with two, so that thing twice as often").toBeGreaterThan(two["a blue wall"]);
-  expect(Object.keys(drawn([8, 10, 11])).sort()).toEqual(["a blue wall", "a deep thought", "a hard text", "a round plate"]);
+  expect(Object.keys(drawn([11, 13, 14])).sort()).toEqual(["a blue wall", "a deep thought", "a hard text", "a round plate"]);
   // a set, not a ceiling
-  expect(Object.keys(drawn([10, 11])).sort()).toEqual(["a deep thought", "a hard text"]);
-  const skip = drawn([8, 11]);
-  expect(Object.keys(skip).sort(), "no stage 10").toEqual(["a blue wall", "a deep thought", "a round plate"]);
-  expect(skip["a deep thought"], "half of the draws are of stage 11").toBeGreaterThan(110);
+  expect(Object.keys(drawn([13, 14])).sort()).toEqual(["a deep thought", "a hard text"]);
+  const skip = drawn([11, 14]);
+  expect(Object.keys(skip).sort(), "no stage 13").toEqual(["a blue wall", "a deep thought", "a round plate"]);
+  expect(skip["a deep thought"], "half of the draws are of stage 14").toBeGreaterThan(110);
   expect(skip["a deep thought"]).toBeLessThan(190);
-  expect(Object.keys(drawn([8], 100, new Set(["a blue wall"])))).toEqual(["a round plate"]);
-  expect(Object.keys(drawn([8], 100, new Set(["a blue wall", "a round plate"]))).sort(), "when all are recent, they are drawn anyway").toEqual(["a blue wall", "a round plate"]);
-  expect(drawPlace(data, [], { stages: [8], rng: seeded(1) })).toBeNull();
-  expect(drawPlace(data, items, { stages: [1, 2, 3], rng: seeded(1) }), "this data has no practice items, and the examples are of stage 8 on").toBeNull();
-  expect(drawPlace(data, null, { stages: [8], rng: seeded(1) }), "no examples on the device").toBeNull();
-  // the same draw for the same random source; stages that are not 0 to 12 count for nothing, and none left means the default (stage 0)
-  expect(drawPlace(data, items, { stages: [10], rng: seeded(5) })).toEqual(drawPlace(data, items, { stages: [10], rng: seeded(5) }));
-  expect(drawPlace(data, items, { stages: [11, -3, 8], rng: seeded(5) })).toEqual(drawPlace(data, items, { stages: [8, 11], rng: seeded(5) }));
+  expect(Object.keys(drawn([11], 100, new Set(["a blue wall"])))).toEqual(["a round plate"]);
+  expect(Object.keys(drawn([11], 100, new Set(["a blue wall", "a round plate"]))).sort(), "when all are recent, they are drawn anyway").toEqual(["a blue wall", "a round plate"]);
+  expect(drawPlace(data, [], { stages: [11], rng: seeded(1) })).toBeNull();
+  expect(drawPlace(data, items, { stages: [1, 2, 3], rng: seeded(1) }), "this data has no practice items, and the examples are of stage 11 on").toBeNull();
+  expect(drawPlace(data, null, { stages: [11], rng: seeded(1) }), "no examples on the device").toBeNull();
+  // the same draw for the same random source; stages that are not 0 to 15 count for nothing, and none left means the default (stage 0)
+  expect(drawPlace(data, items, { stages: [13], rng: seeded(5) })).toEqual(drawPlace(data, items, { stages: [13], rng: seeded(5) }));
+  expect(drawPlace(data, items, { stages: [14, -3, 11], rng: seeded(5) })).toEqual(drawPlace(data, items, { stages: [11, 14], rng: seeded(5) }));
   expect(drawPlace(data, items, { stages: [], rng: seeded(5) })).toEqual(drawPlace(data, items, { stages: [0], rng: seeded(5) }));
 });
 
@@ -136,13 +136,13 @@ test("drawPlace: a thing that cannot be asked is passed over within its stage, s
   const items = [ex("a blue wall", ["Color"], 1), ex("a round plate", ["Shape"], 1), ex("a hard text", ["Color"], 2), ...unknown];
   let top = 0, n = 0;
   for (let s = 0; s < 600; s++) {
-    const q = drawPlace(data, items, { stages: [8, 10], rng: seeded(s), newShare: 0.5 })!;
+    const q = drawPlace(data, items, { stages: [11, 13], rng: seeded(s), newShare: 0.5 })!;
     expect(q.thing.n.startsWith("the hope"), "only things the data settles are asked").toBe(false);
-    n++; if (q.thing.st === 10) top++;
+    n++; if (q.thing.st === 13) top++;
   }
-  expect(top / n, "half of the draws are of stage 10, though twelve of its thirteen examples cannot be asked").toBeGreaterThan(0.42);
+  expect(top / n, "half of the draws are of stage 13, though twelve of its thirteen examples cannot be asked").toBeGreaterThan(0.42);
   expect(top / n).toBeLessThan(0.58);
-  expect(drawPlace(data, unknown, { stages: [10], rng: seeded(1) }), "a stage with nothing to ask is left out, and with nothing left there is no question").toBeNull();
+  expect(drawPlace(data, unknown, { stages: [13], rng: seeded(1) }), "a stage with nothing to ask is left out, and with nothing left there is no question").toBeNull();
 });
 
 test("placeQuestionRows with plain: from stage 2 at most a third of the rows are everyday categories, more only when the course categories are too few", () => {
@@ -248,26 +248,26 @@ test("drawPlace with newShare: the highest stage that has things takes that shar
     for (let s = 0; s < 1000; s++) { const q = drawPlace(data, items, { stages, rng: seeded(s), newShare }); if (q) out[q.thing.n] = (out[q.thing.n] ?? 0) + 1; }
     return out;
   };
-  const quarter = count([8, 10, 11], 0.25);
-  expect(quarter["a deep thought"], "a quarter from stage 11").toBeGreaterThan(190);
+  const quarter = count([11, 13, 14], 0.25);
+  expect(quarter["a deep thought"], "a quarter from stage 14").toBeGreaterThan(190);
   expect(quarter["a deep thought"]).toBeLessThan(310);
-  expect(quarter["a blue wall"], "the rest split between 8 and 10").toBeGreaterThan(300);
+  expect(quarter["a blue wall"], "the rest split between 11 and 13").toBeGreaterThan(300);
   expect(quarter["a hard text"]).toBeGreaterThan(300);
-  const half = count([8, 10, 11], 0.5);
-  expect(half["a deep thought"], "half from stage 11").toBeGreaterThan(420);
+  const half = count([11, 13, 14], 0.5);
+  expect(half["a deep thought"], "half from stage 14").toBeGreaterThan(420);
   expect(half["a deep thought"]).toBeLessThan(580);
-  expect(count([11], 0.25), "one stage: all of it").toEqual({ "a deep thought": 1000 });
-  expect(count([8, 10, 11]), "no share: each stage alike").toEqual(count([8, 10, 11], undefined));
+  expect(count([14], 0.25), "one stage: all of it").toEqual({ "a deep thought": 1000 });
+  expect(count([11, 13, 14]), "no share: each stage alike").toEqual(count([11, 13, 14], undefined));
 });
 
 test("over the real categories and made-up examples: every row agrees with placeByClass and has a reason, and the draw is quick", () => {
   const rix = makeIndex(openData as unknown as DrillData);
   const items = (madeUpExamples(openData as never, 400) as unknown as { items: Example[] }).items;
   expect(buildPool(rix).length).toBeGreaterThan(100);
-  let asked = 0, narrowed = 0, yesRows = 0, noRows = 0;
+  let asked = 0, narrowed = 0, yesRows = 0, noRows = 0, cases = 0;
   const t0 = performance.now();
   for (let s = 0; s < 400; s++) {
-    const top = 1 + (s % 9), q = drawPlace(rix, items, { stages: Array.from({ length: top }, (_, i) => i + 1), rng: seeded(s) });
+    const top = 1 + (s % 12), q = drawPlace(rix, items, { stages: Array.from({ length: top }, (_, i) => i + 1), rng: seeded(s) });
     if (!q) continue;
     asked++;
     expect(q.rows.length).toBeGreaterThanOrEqual(3);
@@ -289,7 +289,10 @@ test("over the real categories and made-up examples: every row agrees with place
       const it = q.thing.item;
       if (it) expect(it.c.includes(r.cat) ? "yes" : "no", `${q.thing.n} in ${r.cat}`).toBe(r.answer ? "yes" : "no");
       else expect(placeByClass(rix, q.thing.ex!, rix.CAT[r.cat]), `${q.thing.n} in ${r.cat}`).toBe(r.answer ? "yes" : "no");
-      expect(r.reason, `${q.thing.n} in ${r.cat}`).toBeTruthy();
+      // a row never asks what the data leaves open, and it says why: by the classes, or by the ground the sources state for a thing of one case
+      if (it) expect(standing(rix, it, r.cat), `${q.thing.n} in ${r.cat}`).not.toBe("open");
+      expect(r.reason || r.why, `${q.thing.n} in ${r.cat}`).toBeTruthy();
+      if (it?.role) cases++;
       if (r.answer) yesRows++;
       else noRows++;
     }
@@ -298,6 +301,7 @@ test("over the real categories and made-up examples: every row agrees with place
   expect(narrowed, "step 2 is asked for a good share of them").toBeGreaterThan(50);
   expect(yesRows).toBeGreaterThan(0);
   expect(noRows).toBeGreaterThan(0);
+  expect(cases, "things of the cause and effect cases are asked from stage 7 on").toBeGreaterThan(0);
   expect(performance.now() - t0, "400 draws").toBeLessThan(4000);
 });
 

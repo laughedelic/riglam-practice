@@ -59,7 +59,7 @@ test("what the app keeps is exported to one file and comes back through import",
   const { path } = await exportFile(page);
   await expect(status(page)).toContainText("3 documents and 1 setting saved");
   const file = JSON.parse(readFileSync(path, "utf8"));
-  expect(file).toMatchObject({ format: "riglam-practice-data", version: 1 });
+  expect(file).toMatchObject({ format: "riglam-practice-data", version: 2 });
   expect(file.collections.labruns).toEqual(seeded.labruns);
   expect(file.collections.flags).toEqual(seeded.flags);
   expect(file.preferences).toEqual({ "rd-wording": "plain" });

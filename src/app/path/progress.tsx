@@ -1,5 +1,5 @@
 // The progression in the top bar of an exercise: a ring after the exercise's name, with the stage's number inside, and the page of the practice options
-// sheet that a tap on it opens (shell/session.js, "progress"): the stage, its new terms with their marks and the nine stages' rings. On a stage with
+// sheet that a tap on it opens (shell/session.js, "progress"): the stage, its new terms with their marks and the ladder's stages as rings. On a stage with
 // new terms the ring has a segment for each, in the order the learner first answered them, colored by the last answer on it; on a stage without, it fills
 // with the right answers in a row. The numbers are the ones of src/domain/stages.ts (stageProgress) and src/domain/intro.ts (termMark), read through
 // practice/stage-offer.ts.
@@ -52,7 +52,7 @@ export const flow = (n: number): string => "New terms come one at a time, at mos
  */
 export const HowStages = ({ diff }: { diff: ComponentChildren }) => <ul class="tup-bul">
   <li>Each stage adds a new kind of thing to ask about, from everyday things toward abstract ideas.</li>
-  <li>Stage 0 is everyday things only. The Dudra terms start at stage 1, in three groups of three stages.</li>
+  <li>Stage 0 is everyday things only. The Dudra terms start at stage 1, in four groups of three stages.</li>
   <li>The earlier stages stay in the mix, and Review keeps them fresh.</li>
   <li>Each new term comes with its definition first.</li>
   <li>{flow(state.pace)}</li>
@@ -63,7 +63,7 @@ export const HowStages = ({ diff }: { diff: ComponentChildren }) => <ul class="t
 </ul>;
 
 /**
- * The sheet under the ring: the stage, its new terms with their marks, the nine stages as a row of rings (a tap opens one on the Progression page), and the way
+ * The sheet under the ring: the stage, its new terms with their marks, the ladder's stages as a row of rings (a tap opens one on the Progression page), and the way
  * to all the stages and to the difficulty. How the stages work is on the Progression page; a line on what comes next stays only where something other than
  * the stage's own terms leads on: a run of right answers (stage 0, a stage stayed on, or one whose terms were right before), the stages moved by hand, the
  * last stage.
