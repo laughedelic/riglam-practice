@@ -3,7 +3,8 @@
 // back at the end; the last station says how it went and offers one more round, and from it the roadmap is back. A session has no clock by itself: Sprint is
 // the session's own there, switched by the stopwatch or taken with a Sprint round at the last station, and no exercise's switch is touched by it. What a
 // session is made of is set on its page of the practice options: the exercises in the mix and what the rounds are drawn from. The row stays at the top of a
-// question through its later steps, and a session hears how an answer went also on a device that stores nothing.
+// question through its later steps, over the examples too (thin, over the pair in the strip), and a session hears how an answer went also on a device that
+// stores nothing.
 import { test, expect } from "../../support/test.js";
 import { goTo, openMenu, relOptions, roadmap } from "../../support/page.js";
 
@@ -392,13 +393,14 @@ async function withMix(page, mix, more = {}) {
 test("the session's row stays at the top of a question through its later steps", async ({ page }) => {
   await withMix(page, "practice,debate,syllogism", { "rd-syllogism-thesis": "1" });
   await start(page);
-  // Relations: with the relation picked, the first step folds into the strip over the examples, and its row with it: there when the strip is opened
+  // Relations: with the relation picked, the first step folds into the strip over the examples; the row stays at the top of the strip, folded or opened
   let s = await now(page);
   expect(s).toMatchObject({ exercise: "practice", at: 0 });
   await expect(row(page)).toHaveAccessibleName("Question 1 of " + s.n + " in this session");
   await relOptions(page).first().click();
   await expect(page.locator("#cin")).toBeVisible();
   await calm(page);
+  await expect(page.locator("#path .pstrip .st.dly .dlym")).toHaveAccessibleName("Question 1 of " + s.n + " in this session");
   await page.getByRole("button", { name: "Open the earlier steps" }).click();
   await expect(page.locator("#path .pstrip.open .st.dly .dlym")).toHaveAccessibleName("Question 1 of " + s.n + " in this session");
   await page.getByRole("button", { name: "Fold the earlier steps" }).click();
@@ -428,6 +430,91 @@ test("the session's row stays at the top of a question through its later steps",
   await expect(page.locator("#path .sylwhy")).toHaveText("Why?");
   await expect(row(page)).toHaveAccessibleName("Question " + (s.at + 1) + " of " + s.n + " in this session");
   if (asked) await expect(tie(page)).toHaveText(asked); else await expect(tie(page)).toHaveCount(0);
+});
+
+/** The session's row over the examples: in the strip under the top bar, over the pair's node, and how tall the line under it is drawn (nothing while the strip is folded). */
+const overRow = (page) => page.locator("#path .pstrip .st.dly .dlym");
+const overTie = (page) => page.locator("#path .pstrip .st.dly .fold2").evaluateAll((els) => (els.length ? Math.round(els[0].getBoundingClientRect().height) : -1));
+/**
+ * Where the row and the pair's node under it stand in `box` (the strip, or the heading the keyboard leaves), once it stands still: read in one go, so that
+ * nothing moves between the two.
+ */
+const overPair = (page, box, pair) => page.evaluate(async ([b, p]) => {
+  const e = document.querySelector(b);
+  await Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null)));
+  const r = (x) => { const q = x.getBoundingClientRect(); return { top: q.top, bottom: q.bottom }; };
+  return { box: r(e), row: r(e.querySelector(".st.dly .dlym")), pair: r(e.querySelector(p)) };
+}, [box, pair]);
+/** That the row is drawn whole in it, over the pair's node. */
+async function rowOverPair(page, box = "#path .pstrip", pair = ".compact .pn") {
+  const at = await overPair(page, box, pair);
+  expect(at.row.top, "the row is inside").toBeGreaterThanOrEqual(at.box.top);
+  expect(at.row.bottom, "the row is over the pair, not on it").toBeLessThanOrEqual(at.pair.top);
+  expect(at.pair.bottom, "the pair is whole under it").toBeLessThanOrEqual(at.box.bottom);
+}
+
+test("over the examples the session's row stays over the pair: thin in the strip, with its line once the strip is opened, and in the heading the keyboard leaves", async ({ page, isMobile }) => {
+  await withMix(page, "categories,practice,find");
+  await start(page);
+  const carried = () => page.evaluate(() => { const r = window.__t.daily.run; return r && !r.end && r.steps[r.at] ? r.steps[r.at].tie : ""; });
+  // on to a question of the exercise that carries something over from the one before, so that its row has a line
+  const upTo = async (exercise) => {
+    let s = await now(page);
+    for (let i = 0; i < 60 && !(s.exercise === exercise && await carried()); i++) { if (s.ended) await page.evaluate(() => window.__t.daily.more(false)); else await answer(page, i % 2 ? "ok" : "part"); s = await now(page); }
+    expect(s.exercise, "a question of " + exercise + " with something carried over").toBe(exercise);
+    return s;
+  };
+  const check = async (s) => {
+    const name = "Question " + (s.at + 1) + " of " + s.n + " in this session", line = await carried();
+    expect(line).not.toBe("");
+    await expect(page.locator("#cin")).toBeVisible();
+    // the keyboard up (a touch screen): the heading stands for the strip, and has the row over the pair
+    if (isMobile) {
+      await page.locator("#cin").focus();
+      await expect(page.locator(".pa")).toHaveClass(/kbup/);
+      const head = page.locator("#path .khead .st.dly .dlym");
+      await expect(head).toBeVisible();
+      await expect(head).toHaveAccessibleName(name);
+      await expect(page.locator("#path .khead .dlyt"), "the heading has the diamonds alone").toHaveCount(0);
+      await rowOverPair(page, "#path .khead", ".pn");
+    }
+    await calm(page);
+    await expect(page.locator(".pa")).not.toHaveClass(/kbup/);
+    // the strip folded: the diamonds and the count, the line that ties the question to the one before folded away
+    await expect(overRow(page)).toBeVisible();
+    await expect(overRow(page)).toHaveAccessibleName(name);
+    await expect(page.locator("#path .pstrip .dlyn")).toHaveText((s.at + 1) + " of " + s.n, { ignoreCase: true });
+    await rowOverPair(page);
+    expect(await overTie(page), "the line is folded away").toBe(0);
+    // opened, the same row has its line under it
+    await page.getByRole("button", { name: "Open the earlier steps" }).click();
+    await expect(overRow(page)).toHaveCount(1);
+    await expect(overRow(page)).toHaveAccessibleName(name);
+    await expect(page.locator("#path .pstrip.open .dlyt")).toHaveText(line);
+    await expect.poll(() => overTie(page)).toBeGreaterThan(10);
+    await page.getByRole("button", { name: "Fold the earlier steps" }).click();
+    await expect.poll(() => overTie(page)).toBe(0);
+  };
+  // Relations: the relation picked, the examples are asked under the strip
+  let s = await upTo("practice");
+  await relOptions(page).first().click();
+  await check(s);
+  // Find a pair: the pair named
+  await answer(page, "ok");
+  s = await upTo("find");
+  await page.locator("#fw-a").fill("sound");
+  await page.locator("#fw-b").fill("impermanent thing");
+  await page.locator("#fw-b").press("Enter");
+  await check(s);
+  // a question of no session has the strip as it always is
+  await page.evaluate(() => window.__t.daily.leave());
+  await roadmap(page).getByRole("button", { name: /^Relations/ }).click();
+  await expect(roadmap(page)).toBeHidden();
+  await relOptions(page).first().click();
+  await expect(page.locator("#cin")).toBeVisible();
+  await calm(page);
+  await expect(page.locator("#path .pstrip .compact .pn")).toBeVisible();
+  await expect(page.locator("#path .st.dly")).toHaveCount(0);
 });
 
 test("on a device that stores nothing, a session still hears how an answer went", async ({ page }) => {
