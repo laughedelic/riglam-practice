@@ -77,9 +77,23 @@ export interface Stop {
 export const namedKey = (cat: string, term: string): string => cat + ":" + term;
 /** The keys of the named terms of a category, in the data's order. */
 const namedKeys = (ix: DataIndex, cat: string): string[] => (ix.CAT[cat]?.named ?? []).filter((n) => Object.hasOwn(ix.DATA.terms, n.term)).map((n) => namedKey(cat, n.term));
-/** The category a stop or a record is for: one of the data's, or for a named term its category under the term's name and words. */
+/**
+ * The terms taught of one thing: a direct cause is a direct cause of something ("direct causes of this clay pot"), and said with no "of" the term is
+ * not asked. Such a term has no category of its own: the categories about one thing say which stop introduces them (the data's `stop`), a named
+ * term's ("ft:Cause" for "causes of this clay pot") or the term's own under this key ("of:Direct cause"). The stop shows the term and its definition;
+ * every category it introduces waits for it, and an answer on any of them grades it.
+ */
+export const ofKey = (term: string): string => OF + term;
+const OF = "of:";
+/** The categories about one thing that the stop with this key introduces. */
+const introducedBy = (ix: DataIndex, key: string): Cat[] => Object.values(ix.CAT).filter((c) => c.stop === key);
+/** The category a stop or a record is for: one of the data's, for a named term its category under the term's name and words, or for a term taught of one thing the term alone, at the first stage of its categories. */
 export function stopCat(ix: DataIndex, id: string): Cat | null {
   if (Object.hasOwn(ix.CAT, id)) return ix.CAT[id]!;
+  if (id.startsWith(OF)) {
+    const term = id.slice(OF.length), of = introducedBy(ix, id);
+    return of.length && Object.hasOwn(ix.DATA.terms, term) ? { id, kind: "dudra", term, labels: [], phrases: [], type: term.toLowerCase(), st: Math.min(...of.map(catStage)) } : null;
+  }
   const i = id.indexOf(":"), base = i > 0 && Object.hasOwn(ix.CAT, id.slice(0, i)) ? ix.CAT[id.slice(0, i)]! : null;
   const n = base?.named?.find((x) => x.term === id.slice(i + 1));
   if (!base || !n || !Object.hasOwn(ix.DATA.terms, n.term)) return null;
@@ -89,8 +103,12 @@ export function stopCat(ix: DataIndex, id: string): Cat | null {
 }
 /** A word of a negated side, as its category has it: "non-(matter)" is said of matter. */
 const unNegated = (w: string): string => (w.startsWith("non-(") && w.endsWith(")") ? w.slice(5, -1) : w.startsWith("non-") ? w.slice(4) : w);
-/** The key a question grades when it says the category with this word (a label or a phrase): a named term's ("matter": form:Matter), else the category's. */
+/**
+ * The key a question grades when it says the category with this word (a label or a phrase): a named term's ("matter": form:Matter), for a category
+ * about one thing the stop that introduces it ("causes of this clay pot": ft:Cause), else the category's.
+ */
 export function askedKey(ix: DataIndex, cat: string, word: string | null | undefined): string {
+  const stop = ix.CAT[cat]?.stop; if (stop) return stop;
   const named = ix.CAT[cat]?.named; if (!named?.length || !word) return cat;
   const w = spelled(word), bare = spelled(unNegated(w)), n = named.find((x) => x.words.some((y) => { const k = spelled(y); return k === w || k === bare; }));
   return n ? namedKey(cat, n.term) : cat;
@@ -105,20 +123,36 @@ export function wordsFor(ix: DataIndex, cat: string, words: readonly string[], u
   const lean = open?.size ? all.filter((w) => open.has(askedKey(ix, cat, w))) : [];
   return lean.length ? lean : all;
 }
-/** The categories of some terms (`open`, `unmet`): a named term's is the category it shares. */
-export const termCats = (keys: Iterable<string>): Set<string> => new Set([...keys].map((k) => { const i = k.indexOf(":"); return i > 0 ? k.slice(0, i) : k; }));
+/** The categories of some terms (`open`, `unmet`): a named term's is the category it shares, and each has the categories about one thing that its stop introduces. */
+export function termCats(ix: DataIndex, keys: Iterable<string>): Set<string> {
+  const all = new Set(keys), out = new Set<string>();
+  for (const k of all) { if (k.startsWith(OF)) continue; const i = k.indexOf(":"); out.add(i > 0 ? k.slice(0, i) : k); }
+  for (const c of Object.values(ix.CAT)) if (c.stop && all.has(c.stop)) out.add(c.id);
+  return out;
+}
 
 /** A device's record before any question. */
 export const freshIntro = (): Intro => ({ n: 0, next: FIRST_AFTER, terms: {} });
 
-/** Whether a category needs its stop before it is asked about: a Dudra category with a term. */
+/** Whether a category has a stop of its own, which comes before it is asked about: a Dudra category with a term. */
 export const needsIntro = (cat: Pick<Cat, "kind" | "term">): boolean => cat.kind === "dudra" && !!cat.term;
 
-/** Whether the category may be asked about: an everyday one always, a Dudra one once its stop has come. */
-export const introduced = (intro: Intro, cat: Pick<Cat, "id" | "kind" | "term">): boolean => !needsIntro(cat) || (intro.terms[cat.id]?.box ?? 0) >= 1;
+/** Whether the category may be asked about: an everyday one always, a Dudra one once its stop has come, one about one thing once the stop that introduces it has (`stop`). */
+export const introduced = (intro: Intro, cat: Pick<Cat, "id" | "kind" | "term" | "stop">): boolean =>
+  cat.stop ? (intro.terms[cat.stop]?.box ?? 0) >= 1 : !needsIntro(cat) || (intro.terms[cat.id]?.box ?? 0) >= 1;
 
-/** Every course term with a stop, as its category (`stopCat`), in the course's order (the data's): each category's own, then its named terms. */
-const courseTerms = (ix: DataIndex): Cat[] => Object.values(ix.CAT).filter(needsIntro).flatMap((c) => [c, ...namedKeys(ix, c.id).map((k) => stopCat(ix, k)!)]);
+/**
+ * Every course term with a stop, as its category (`stopCat`), in the course's order (the data's): each category's own, then its named terms; a term
+ * taught of one thing comes where the first category it introduces stands.
+ */
+function courseTerms(ix: DataIndex): Cat[] {
+  const out: Cat[] = [], seen = new Set<string>();
+  for (const c of Object.values(ix.CAT)) {
+    if (needsIntro(c)) out.push(c, ...namedKeys(ix, c.id).map((k) => stopCat(ix, k)!));
+    else if (c.stop?.startsWith(OF) && !seen.has(c.stop)) { seen.add(c.stop); const s = stopCat(ix, c.stop); if (s) out.push(s); }
+  }
+  return out;
+}
 
 /** The terms that open at the stage, in the course's order: the categories' ids, each followed by its named terms' keys. */
 export const stageTerms = (ix: DataIndex, stage: number): string[] => courseTerms(ix).filter((c) => catStage(c) === stage).map((c) => c.id);
@@ -129,11 +163,13 @@ export const metTerms = (ix: DataIndex, intro: Intro): Cat[] => courseTerms(ix).
 /**
  * The course terms open at these stages whose stop has not come yet: a category waits out of the questions (domain/stages.ts, catOpen), a
  * named term's words wait out of its category's (`wordsFor`). A named term of a later stage than its category is among them too, whatever the
- * stages: its category is asked about before it ("ultimate truths" waits for stage 9, functional things come at 5).
+ * stages: its category is asked about before it ("ultimate truths" waits for stage 12, functional things come at 5).
  */
 export function unmet(ix: DataIndex, intro: Intro, on: Stages): Set<string> {
   const top = topStage(on), out = new Set<string>();
   for (const c of courseTerms(ix)) if ((catStage(c) <= top || c.id.includes(":")) && !introduced(intro, c)) out.add(c.id);
+  // a category about one thing waits with the stop that introduces it ("causes of this clay pot" with cause)
+  for (const c of Object.values(ix.CAT)) if (c.stop && !introduced(intro, c)) out.add(c.id);
   return out;
 }
 
@@ -197,11 +233,14 @@ export function termTree(ix: DataIndex, intro: Intro, term: string): { up: TreeT
   const met = (n: string) => { const c = stops.get(n); return !c || introduced(intro, c); };
   const up = ((ix.DATA.chains || {})[term] || upChain(ix, term)).slice(1).reverse().map((name) => ({ name, met: met(name) }));
   const all = Object.keys(ix.DATA.terms).filter((n) => ix.DATA.terms[n]!.parent === term), below = all.filter((n) => stops.has(n));
-  return { up, kids: below.filter(met), more: below.some((n) => !met(n)), parts: all.filter((n) => !stops.has(n) && ix.DATA.terms[n]!.ch !== CROSS_CHECK) };
+  return { up, kids: below.filter(met), more: below.some((n) => !met(n)), parts: all.filter((n) => !stops.has(n) && ix.DATA.terms[n]!.ch !== CROSS_CHECK && !GREATER_PRESENTATION.has(n)) };
 }
 
 /** The chapter of the terms taken from Dampilon's tables, which are for cross-checking only: not divisions the course teaches. */
 const CROSS_CHECK = "Dampilon tables";
+/** The six causes and five effects of the greater presentation of causes and effects: the term data has them, the introductory presentation the stops follow does not divide cause and effect by them. */
+const GREATER_PRESENTATION: ReadonlySet<string> = new Set(["Acting cause", "Concomitant cause", "Fruitional cause", "Omnipresent cause", "Similar-type cause", "Simultaneously arising cause",
+  "Causally concordant effect", "Effect produced by persons' effort", "Empowered effect", "Fruitional effect", "Separative effect"]);
 
 /**
  * The stop that comes before the next question, or null. First a term the learner asked to see again, when it is due, then the next new term once the

@@ -289,7 +289,7 @@ test("Pervasions: four questions answered on the path, a counter-example for Why
 
 test("Find a pair: the relation asked, two words, an example for each case, and the result with the pair", async ({ page }) => {
   await open(page, "Find a pair");
-  await page.locator("#fw-a").fill("pot");
+  await page.locator("#fw-a").fill("jugs");                 // two words the data has no category for ("pots" is one, since the stages on causes and effects)
   await page.locator("#fw-b").fill("clay things");
   await page.locator("#fw-b").blur();
   await station(page).click();
@@ -306,7 +306,7 @@ test("Find a pair: the relation asked, two words, an example for each case, and 
   await expect(verdict(page)).toBeVisible();
   await expect(page.locator("#path .pairv")).toContainText("does not cover this pair");   // a pair of its own words: the tutor would judge it
   await expect.poll(async () => (await saved(page, "find")).length).toBe(1);
-  expect((await saved(page, "find"))[0]).toMatchObject({ a: "pot", b: "clay things" });
+  expect((await saved(page, "find"))[0]).toMatchObject({ a: "jugs", b: "clay things" });
   await expect(station(page), "Find a pair goes on to the next relation").toHaveAccessibleName(/^Next relation/);
 });
 

@@ -1,7 +1,7 @@
 // Claude's verdicts on examples the page could not classify. The tutor answers an "explain" request with one line per
 // cell, ending in "=> yes", "=> no" or "=> unsure"; the lines are read here and settle the cells still marked "cmp".
 import { QCELL } from "../ai-shared/debate";
-import { matchItem, pairCats } from "../ai-shared/lookup";
+import { matchFor, pairCats } from "../ai-shared/lookup";
 import type { DataIndex } from "../ai-shared/lookup";
 import { CELLS, REL, negSides, refOf } from "../ai-shared/relations";
 import type { CellId, PairLike, RelKey } from "../ai-shared/relations";
@@ -115,7 +115,7 @@ export function placeFacts(f: FactLine, d?: NoteData): { cats: readonly [string 
   // tutor's, even when both phenomena are categories
   if (!d || d.p.own || d.p.carried) return { cats: [null, null], cls: "", answers: [f.a.answer, f.b.answer], clash: [false, false], open: [f.a.open ? plain(f.a.say) || "its name does not say" : "", f.b.open ? plain(f.b.say) || "its name does not say" : ""] };
   const cats = pairCats(d.ix, d.p), neg = negSides(d.p);
-  const named = cats[0] && cats[1] ? matchItem(d.ix, f.example, FEATURE.has(cats[0]) || FEATURE.has(cats[1])) : null;
+  const named = cats[0] && cats[1] ? matchFor(d.ix, f.example, cats, FEATURE.has(cats[0]) || FEATURE.has(cats[1])) : null;
   const vg = named && cats[0] && cats[1] ? vagueVerdict(d.ix, named, f.example, [cats[0], cats[1]], f.cell, d.p.neg) : null;
   if (named && vg) {
     const side = (k: 0 | 1): Answer => (vg.open[k] ? "unsure" : named.c.includes(cats[k]!) !== neg[k] ? "yes" : "no");

@@ -13,7 +13,7 @@ const store=(key,v)=>{ try{ localStorage.setItem(key,v); }catch(e){} };
  * before the ladder (the even draw, everyday syllogisms) gives way to the stages the learner now picks.
  */
 export function setStages(next){
-  const stages=learnerStages(next);     // the steps of depth go with stage 9 (domain/stages.ts), whoever sets them: an offer may be older than the depth
+  const stages=learnerStages(next);     // the steps of depth go with the ladder's last stage (domain/stages.ts), whoever sets them: an offer may be older than the depth
   const up=topStage(stages)>topStage(state.stages);
   state.stages=stages; store("rd-stages",stages.join(","));
   if(state.stagesKept||state.syllogismEveryday){ state.stagesKept=state.syllogismEveryday=false; try{ localStorage.removeItem("rd-stages-kept"); localStorage.removeItem("rd-syllogism-level"); }catch(e){} }

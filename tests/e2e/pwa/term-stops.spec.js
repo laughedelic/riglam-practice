@@ -11,7 +11,7 @@ const seed = (page, left, met = []) => page.addInitScript(([settled, left, met])
   const terms = JSON.parse(settled).terms;
   for (const id of left) delete terms[id];
   for (const id of met) terms[id] = { box: 1, shows: 1, at: 1e6 };
-  localStorage.setItem("rd-stages", "0,1,2,3,4,5,6,7,8,9,10,11,12"); localStorage.setItem("rd-terms", JSON.stringify({ n: 3, next: 3, terms }));
+  localStorage.setItem("rd-stages", "0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15"); localStorage.setItem("rd-terms", JSON.stringify({ n: 3, next: 3, terms }));
 }, [SETTLED_TERMS, left, met]);
 /** Pulls the next screen, which is the stop that is due (`examples`: after the examples the stand-in server gives have been read). */
 async function toStop(page, examples = false) {
@@ -139,14 +139,14 @@ test("Reset progression on the Progression page asks first, then starts at stage
   await row.getByRole("button", { name: "Reset progression" }).click();
   await row.getByRole("button", { name: "Reset", exact: true }).click();
   await expect(row).toContainText("Done: stage 0");
-  await expect(page.locator("#path .pprog .sgnote"), "the page says where the learner is now").toHaveText(/^stage 0 of 9/);
+  await expect(page.locator("#path .pprog .sgnote"), "the page says where the learner is now").toHaveText(/^stage 0 of 12/);
   expect(await page.evaluate(() => [localStorage.getItem("rd-stages"), localStorage.getItem("rd-negation"), JSON.parse(localStorage.getItem("rd-terms")).terms])).toEqual(["0", "off", {}]);
   // back at the exercise, its question was drawn again from stage 0, without Form, whose stop has not come
   await page.getByRole("button", { name: "Back to Relations", exact: true }).click();
   await expect(page.locator("#path .chs .crow")).toHaveCount(5);
   expect(await cats(page)).not.toContain("form");
   const doc = await page.evaluate(async () => { const s = await (await window.__riglam.platform.db()).collection("progress").doc("learner").get(); return s.exists ? s.data() : null; });
-  expect(doc).toMatchObject({ stages: [0], negation: "off", terms: { n: 0, terms: {} }, run: { up: 0, down: 0 }, exercises: {} });
+  expect(doc, "with the mark of the numbering its stages are in (src/domain/stages.ts, LADDER)").toMatchObject({ stages: [0], ladder: 2, negation: "off", terms: { n: 0, terms: {} }, run: { up: 0, down: 0 }, exercises: {} });
   expect(await page.evaluate(() => [localStorage.getItem("rd-stage-run"), localStorage.getItem("rd-ex-runs"), localStorage.getItem("rd-guided")]), "the runs towards the stage offers start again, and every exercise's guidance starts at Detailed").toEqual(['{"up":0,"down":0}', "{}", "{}"]);
 });
 
