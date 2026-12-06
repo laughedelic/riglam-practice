@@ -4,7 +4,7 @@ import { state } from "../state.js";
 import { CELLS, REL } from "../core/rel.js";
 import { QCELL } from "../debate/text.js";
 import { noteContext, storedCase, storedPair, storedRel } from "../review/exercise.js";
-import type { AnswerDoc } from "../types.ts";
+import type { AnswerDoc, InstanceDoc } from "../types.ts";
 import type { CellId, RelKey } from "../../ai-shared/relations.ts";
 import { TutorText } from "./flags.tsx";
 import { CASE } from "./parts.tsx";
@@ -41,10 +41,23 @@ export function StoredExplain({ doc, k }: { doc: AnswerDoc; k: string }) {
   return <>
     <button type="button" class={"wrow" + (open ? " open" : "")} aria-expanded={open ? "true" : "false"} onClick={() => toggleOpen(key)}><D cls="sub tut" />
       <span class="ct"><b>Explanation</b><span>by Claude</span></span><span class="arr"><Icon n="chev" /></span></button>
-    {open ? <div class="wtext"><div class="tsay"><TutorText text={doc.explain} ctx={noteContext(doc)} /></div></div> : null}
+    {open ? <div class="wtext"><div class="tsay"><TutorText text={doc.explain} ctx={(doc as { mode?: string }).mode === "instance" ? undefined : noteContext(doc)} /></div></div> : null}
   </>;
 }
 /** The whole of a stored answer: the relation, the cases, the explanation. */
 export function StoredAnswer({ doc, k }: { doc: AnswerDoc; k: string }) {
   return <><StoredRel doc={doc} /><StoredCases doc={doc} /><StoredExplain doc={doc} k={k} /></>;
+}
+
+const GRADE: Record<string, [string, string]> = { ok: ["ok", "Right"], bad: ["no", "Not quite"], pend: ["pt", "Not checked"] };
+/** A stored answer of Find an instance, where Review unfolds a flag made on it: what was said and how it went, each category Claude checked, and the explanation. */
+export function StoredInstance({ doc, k }: { doc: InstanceDoc; k: string }) {
+  const [m, word] = GRADE[doc.grade] || GRADE.pend, label = (cat: string) => doc.labels[doc.cats.indexOf(cat)] || cat;
+  return <>
+    <St d={<D cls={"sub " + m} />} cls="sb exr"><span class="lab">your answer</span><div class="line1"><span class={"ans2" + (doc.said ? "" : " nil")}>{doc.said || "nothing is"}</span><Mark m={m} /></div>
+      <p class="xnote"><b>{doc.by && doc.grade === "pend" ? "Not settled" : word}</b>{doc.by ? <i> Checked by Claude.</i> : null}</p></St>
+    {(doc.rows || []).filter((r) => r.by).map((r) => { const rm = r.answer === true ? "ok" : r.answer === false ? "no" : "pt";
+      return <St d={<D cls={"sub " + rm} />} cls="sb exr"><span class="lab">{label(r.cat)}</span><div class="line1"><Mark m={rm} /></div></St>; })}
+    <StoredExplain doc={doc as unknown as AnswerDoc} k={k} />
+  </>;
 }

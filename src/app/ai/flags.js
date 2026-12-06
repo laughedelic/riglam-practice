@@ -85,5 +85,5 @@ export const flagKeyOf=U=>(U.col||"answers")+"_"+(U.saveId||U.fkey||(U.fkey="t"+
 const flagKey=()=>flagKeyOf(state.ui);
 // `thing`: the learner's example, for a note on a cell that a fact the server learned settled (practice/screen.js, learnedThing): the server then disputes the fact
 export function aiCase(part,partLabel,shown,n,asked,thing){
-  return {caseKey:flagKey(),part,partLabel,shown:String(shown||"").slice(0,SHOWN_MAX),n:n==null?null:String(n),asked:asked||undefined,thing:thing||undefined,pair:{a:state.cur.p.a,b:state.cur.p.b,relation:state.cur.p.relation,tab:state.ui.debate?"debate":"practice"}};
+  return {caseKey:flagKey(),part,partLabel,shown:String(shown||"").slice(0,SHOWN_MAX),n:n==null?null:String(n),asked:asked||undefined,thing:thing||undefined,pair:state.cur.p?{a:state.cur.p.a,b:state.cur.p.b,relation:state.cur.p.relation,tab:state.ui.debate?"debate":"practice"}:null};   // Find an instance has no pair: its answer is found by `caseKey`
 }
