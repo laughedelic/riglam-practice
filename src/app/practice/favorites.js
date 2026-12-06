@@ -49,7 +49,7 @@ export const favTarget=()=>{ const c=state.cur, u=state.ui; return c&&c.p&&!(u&&
 export function startFav(p){
   if(p.own){ resumeFind(p,p.relation); return; }
   if(!stillAsked(p)) return;
-  switchTo("practice"); state.retryQ=[p]; state.retryTag="Favorite"; advance(); render(); top0();      // switch first: leaving another tab may draw a pair
+  switchTo("practice",true); state.retryQ=[p]; state.retryTag="Favorite"; advance(); render(); top0();      // switch first: leaving another tab may draw a pair
 }
 // a favorite taken out of Review; a removal that fails is undone
 export function removeFav(f){ const q=Object.assign({},f); delete state.favs[f.key]; render(); favWrite(f.key,()=>state.db.collection("favorites").doc(f.key).delete(),()=>{ state.favs[f.key]=q; }); }
