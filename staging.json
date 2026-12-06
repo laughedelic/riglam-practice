@@ -1,0 +1,55 @@
+{
+  "base": "main",
+  "baseSha": "8b9201ddb0604a1ed2edfd2bb6b6e55e58225142",
+  "inputs": [
+    "253@929025844f8cdcc1f937038c53245bae01977b60",
+    "254@f947bed46480a26985bdb5f2a4e87822254fae5a<253",
+    "256@ccf071cfa9cbea0703a8db22bb08471336e46aef<254",
+    "263@de759c5801662b9d17de8c2585ce772b464d7cce<256",
+    "264@02450f523c8debd621920c4055d077dae48f7ea6<263"
+  ],
+  "branches": [
+    "claude/project-thread-uossv3-challenge",
+    "claude/project-thread-uossv3-challenge-answers",
+    "claude/project-thread-uossv3-challenge-timeline",
+    "claude/project-thread-ar5yh0",
+    "claude/project-thread-6oh5ra"
+  ],
+  "pulls": [
+    {
+      "number": 253,
+      "branch": "claude/project-thread-uossv3-challenge",
+      "sha": "929025844f8cdcc1f937038c53245bae01977b60",
+      "title": "feat: a Challenge, a task that everyone gets, with its stop on the roadmap",
+      "news": "\"Challenge\": the stop in the roadmap's corner, its page, its questions in their exercises, that it does not move the stages and has no clock."
+    },
+    {
+      "number": 254,
+      "branch": "claude/project-thread-uossv3-challenge-answers",
+      "sha": "f947bed46480a26985bdb5f2a4e87822254fae5a",
+      "title": "feat: a challenge's question can bring its answer"
+    },
+    {
+      "number": 256,
+      "branch": "claude/project-thread-uossv3-challenge-timeline",
+      "sha": "ccf071cfa9cbea0703a8db22bb08471336e46aef",
+      "title": "feat: challenges accumulate on a timeline",
+      "news": "the Challenge entry (not released yet) now describes the timeline: several challenges by day, folded but for the latest, done ones behind the top and pulled back down."
+    },
+    {
+      "number": 263,
+      "branch": "claude/project-thread-ar5yh0",
+      "sha": "de759c5801662b9d17de8c2585ce772b464d7cce",
+      "title": "feat: Claude checks Find an instance",
+      "news": "\"Claude checks Find an instance\" entry added."
+    },
+    {
+      "number": 264,
+      "branch": "claude/project-thread-6oh5ra",
+      "sha": "02450f523c8debd621920c4055d077dae48f7ea6",
+      "title": "feat: three stages on causes and effects",
+      "news": "Causes and effects: three new stages, 7 to 9, with questions about one thing at a time; the stages on minds are now 10 to 12."
+    }
+  ],
+  "skipped": []
+}
