@@ -66,6 +66,8 @@ const ALL = STAGES.map((s) => s.n);
 const upTo = (n: number) => ALL.filter((s) => s <= n);
 const steps = (p: SessionPlan): SessionStep[] => p.rounds.flatMap((t) => t.steps);
 const exercises = (ss: readonly SessionStep[]) => ss.map((s) => s.given.exercise);
+/** Whether a round of the open data is on a pair with a category about one thing ("causes of this clay pot"). */
+const aboutOne = (t: { cats: readonly string[] }) => t.cats.some((id) => !!real.CAT[id]?.listed);
 
 // ---- a round on one pair ----
 
@@ -461,7 +463,7 @@ test("on the open data, a session of any mix asks only its exercises, three to a
 }, 15_000); // forty plans over the open data: a second here, several on a busy machine
 
 test("on the open data, every step of a plan is a question the data makes for the learner, and none comes twice", () => {
-  for (const top of [0, 1, 3, 5, 9, ALL[ALL.length - 1]]) for (let seed = 1; seed <= 6; seed++) {
+  for (const top of [0, 1, 3, 5, 9, 12, ALL[ALL.length - 1]]) for (let seed = 1; seed <= 6; seed++) {
     const o: SessionOptions = { stages: upTo(top), rng: seeded(seed * 31 + top) };
     const plan = planSession(real, o), all = steps(plan), at = "stage " + top + ", seed " + seed;
     expect(plan.rounds.length, at).toBe(SESSION_ROUNDS);
@@ -469,8 +471,9 @@ test("on the open data, every step of a plan is a question the data makes for th
       expect(t.steps.length, at).toBe(3);
       expect(t.steps[0].tie, at).toBe("");
       for (const s of t.steps.slice(1)) expect(s.tie, at).not.toBe("");
-      // a pair ends in a reason; a term does where the data has one for it, else beside a partner
-      if (t.kind === "pair") expect(t.steps[2].given.exercise, at).toBe("syllogism");
+      // a pair ends in a reason (one with a category about one thing, which no syllogism says, statement by statement: tests/unit/causes.test.ts);
+      // a term does where the data has one for it, else beside a partner
+      if (t.kind === "pair") expect(t.steps[2].given.exercise, at).toBe(aboutOne(t) ? "debate" : "syllogism");
       else expect(["syllogism", "practice", "debate"], at).toContain(t.steps[2].given.exercise);
     }
     // a session moves between the exercises
@@ -478,9 +481,12 @@ test("on the open data, every step of a plan is a question the data makes for th
     expect(new Set(all.map(stepKey)).size, at).toBe(all.length);
     for (const s of all) expect(givenQuestion(real, s.given, { stages: o.stages, rng: seeded(seed) }), at + ": " + stepKey(s)).not.toBeNull();
     // every miss comes back, as such a question too: another exercise on the categories of the one missed, and none the session has had
-    const keys = new Set(all.map(stepKey));
+    // (a round about one thing has asked all that the data makes of its pair, unless something can be named for it)
+    const keys = new Set(all.map(stepKey)), full = new Set(plan.rounds.filter(aboutOne).flatMap((t) => t.steps.map(stepKey)));
+    let none = 0;
     for (const s of all) {
       const back = comeBacks(real, plan, new Set([stepKey(s)]), { stages: o.stages, rng: seeded(seed) });
+      if (full.has(stepKey(s)) && !back.length) { none++; continue; }
       expect(back.length, at + ": " + stepKey(s)).toBe(1);
       expect(back[0].again, at).toBe(true);
       expect(back[0].tie, at).not.toBe("");
@@ -490,10 +496,10 @@ test("on the open data, every step of a plan is a question the data makes for th
     }
     // with everything missed, one question comes back for each round, and none of them twice
     const every = comeBacks(real, plan, keys, { stages: o.stages, rng: seeded(seed) }).map(stepKey);
-    expect(every.length, at).toBe(plan.rounds.length);
+    expect(every.length, at).toBe(plan.rounds.length - (none ? plan.rounds.filter((t) => t.steps.every((s) => !comeBacks(real, plan, new Set([stepKey(s)]), { stages: o.stages, rng: seeded(seed) }).length)).length : 0));
     expect(new Set([...keys, ...every]).size, at).toBe(keys.size + every.length);
   }
-}, 15_000); // thirty-six plans over the open data, each step and what comes back for it made: a second here, several on a busy machine
+}, 15_000); // forty-two plans over the open data, each step and what comes back for it made: a second here, several on a busy machine
 
 test("on the open data, none of the three replies to a syllogism is rare over the sessions", () => {
   const said: Record<string, number> = { accept: 0, reason: 0, pervasion: 0 };

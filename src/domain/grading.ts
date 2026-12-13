@@ -4,7 +4,7 @@
 // verifies them, see verdict.ts; an item whose name leaves the cell's quality open is "cmp" for good, vague.ts).
 import type { DebateAnswer } from "../ai-shared/card";
 import { QCELL } from "../ai-shared/debate";
-import { matchItem, pairCats, sameNames } from "../ai-shared/lookup";
+import { groundsOf, matchFor, matchItem, pairCats, sameNames } from "../ai-shared/lookup";
 import type { DataIndex } from "../ai-shared/lookup";
 import { CELLS, NEG_CELL, REL, refOf } from "../ai-shared/relations";
 import type { CellId, PairLike, RelKey } from "../ai-shared/relations";
@@ -52,7 +52,7 @@ export function judgeText(ix: DataIndex, p: PairLike, c: CellId, t: string, cats
   const [ca, cb] = cats || pairCats(ix, p);
   if (!ca || !cb) return null;
   const feat = FEATURE.has(ca) || FEATURE.has(cb);
-  const it = matchItem(ix, t, feat);
+  const it = matchFor(ix, t, [ca, cb], feat);
   if (!it) return null;
   const vague = vagueVerdict(ix, it, t, [ca, cb], c, p.neg);
   if (vague) return vague.v === "cmp" ? { v: "cmp", msg: vague.msg, open: [ca, cb].filter((_, k) => vague.open[k]) } : { v: "bad", msg: vague.msg };
@@ -61,15 +61,18 @@ export function judgeText(ix: DataIndex, p: PairLike, c: CellId, t: string, cats
   const to = [ca, cb].flatMap((id) => ix.CAT[id]?.term ?? []);           // the line goes on up to the pair's terms
   const where = p.neg ? NEG_CELL[p.neg][plain] : plain;
   const nm = cap(t.trim().replace(/[.!]+$/, ""));
+  // where the data states the ground of the thing for these categories (a thing of a case of cause and effect), that is the line, not its class
+  const ground = groundsOf(it, [ca, cb]).join(" "), line = ground || termLine(ix, it.t, to) + ".";
   if (where === c) {
     if (it.ne && p.neg) return { v: "ok", msg: ["Right. ", nm + " does not exist, and a “non-” term takes in what does not exist."] };
     if (it.ne) {
       const ref = p.ex && p.ex[c], better = ref && !(matchItem(ix, ref) || { ne: false }).ne;
       return { v: "ok", msg: ["Right. ", nm + " does not exist, and a non-existent counts as neither." + (better ? " An existent such as " + ref + " is the better example when there is one." : "")] };
     }
-    return { v: "ok", msg: ["Right. ", nm + ": " + termLine(ix, it.t, to) + "."] };
+    return { v: "ok", msg: ["Right. ", nm + ": " + line] };
   }
-  return { v: "bad", msg: ["Belongs elsewhere. ", nm + " is " + { both: "both", anb: "A but not B", bna: "B but not A", nei: "neither" }[where] + " (" + termLine(ix, it.t, to) + ")."] };
+  const is = nm + " is " + { both: "both", anb: "A but not B", bna: "B but not A", nei: "neither" }[where];
+  return { v: "bad", msg: ["Belongs elsewhere. ", ground ? is + ". " + ground : is + " (" + termLine(ix, it.t, to) + ")."] };
 }
 
 /**

@@ -67,7 +67,7 @@ function dataLabel(p: Pair, text: string): Label | null {
   const it = matchItem(ix, text, FEATURE.has(ca) || FEATURE.has(cb));
   if (!it || !inUniverse(ix, it, ca, cb)) return null;
   // a quality the name leaves open ("a car" for black) is open on that side, as the page reads it (src/domain/vague.ts)
-  const side = (c: string, neg: boolean): Kind => (leavesOpen(it, c) ? "open" : it.c.includes(c) !== neg ? "yes" : "no");
+  const side = (c: string, neg: boolean): Kind => (leavesOpen(ix, it, c) ? "open" : it.c.includes(c) !== neg ? "yes" : "no");
   const a = side(ca, p.neg === "a" || p.neg === "ab"), b = side(cb, p.neg === "b" || p.neg === "ab");
   return { a, b, why: "practice list: " + it.n };
 }
@@ -76,7 +76,7 @@ function dataLabel(p: Pair, text: string): Label | null {
 function openLabel(p: Pair, text: string, given?: readonly string[]): Label | null {
   const it = matchItem(ix, text, FEATURE.has(p.catA!) || FEATURE.has(p.catB!));
   if (!it) return null;
-  const vague = given ?? [p.catA!, p.catB!].filter((c) => leavesOpen(it, c));
+  const vague = given ?? [p.catA!, p.catB!].filter((c) => leavesOpen(ix, it, c));
   if (!vague.length) return null;
   const side = (c: string, neg: boolean): Kind => (vague.includes(c) ? "open" : it.c.includes(c) !== neg ? "yes" : "no");
   return { a: side(p.catA!, p.neg === "a" || p.neg === "ab"), b: side(p.catB!, p.neg === "b" || p.neg === "ab"), why: "practice list: " + it.n + " (its name leaves a side open)" };

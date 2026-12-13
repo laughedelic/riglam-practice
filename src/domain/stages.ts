@@ -1,4 +1,4 @@
-// The learning ladder: stage 0 for everyday things alone, nine stages of course terms in three groups of three, then three steps of depth (LADDER_TOP). The data says at which stage each category opens and
+// The learning ladder: stage 0 for everyday things alone, twelve stages of course terms in four groups of three, then three steps of depth (LADDER_TOP). The data says at which stage each category opens and
 // at which stage a newcomer knows each thing (`st`, docs/DATA.md); this says what the stages are called, which of them a learner
 // draws from, and the rules that hold for every exercise: a category opens at its stage and stays open, a thing is drawn from the
 // stages switched on, and a person or what does not exist meets the physical categories only from the established bases on (a dog
@@ -29,12 +29,15 @@ export const STAGES: readonly Stage[] = [
   { n: 4, name: "The elements", adds: "What is felt by touch, divided: earth, water, fire and wind, and what arises from them, such as heaviness and smoothness.", group: "What things are made of, and what exists" },
   { n: 5, name: "What exists", adds: "Existents, functional and permanent things, consciousness and persons; people; what does not exist, and absences." },
   { n: 6, name: "The inner side", adds: "The inner side of form, the sense powers of the eye, ear, nose, tongue and body, and the minds: sense consciousness, and the mental consciousness that remembers and imagines." },
-  { n: 7, name: "The five sense minds", adds: "The minds that see, hear, smell, taste and feel by touch, each by its name.", group: "Minds, and how things are known" },
-  { n: 8, name: "Manifest and hidden", adds: "Manifest and hidden phenomena; things named by abstract words, such as impermanence and selflessness; sounds that express a meaning." },
-  { n: 9, name: "The two truths", adds: "Two more ways of dividing what exists: ultimate and conventional truths, specifically and generally characterized phenomena." },
-  { n: 10, name: "One-step chains", adds: "One step on a familiar thing: its absence, its cause, a mind that knows it." },
-  { n: 11, name: "Two-step chains", adds: "Two steps in a row, such as the absence of the effect of a pot." },
-  { n: 12, name: "Longer chains and statements", adds: "Three steps or more, and statements." },
+  { n: 7, name: "Cause and effect", adds: "Cause and effect, two more names of functional things, and the causes and the effects of one thing: a clay pot.", group: "Causes and effects" },
+  { n: 8, name: "Direct and indirect", adds: "Causes by time: what produces a thing directly, such as the fire that smoke rises from, and what produces it through something else, such as the firewood." },
+  { n: 9, name: "What becomes the effect", adds: "Causes by substance: the substantial cause that becomes the effect, such as the clay of a pot, and the cooperative conditions that help it, such as the potter." },
+  { n: 10, name: "The five sense minds", adds: "The minds that see, hear, smell, taste and feel by touch, each by its name.", group: "Minds, and how things are known" },
+  { n: 11, name: "Manifest and hidden", adds: "Manifest and hidden phenomena; things named by abstract words, such as impermanence and selflessness; sounds that express a meaning." },
+  { n: 12, name: "The two truths", adds: "Two more ways of dividing what exists: ultimate and conventional truths, specifically and generally characterized phenomena." },
+  { n: 13, name: "One-step chains", adds: "One step on a familiar thing: its absence, its cause, a mind that knows it." },
+  { n: 14, name: "Two-step chains", adds: "Two steps in a row, such as the absence of the effect of a pot." },
+  { n: 15, name: "Longer chains and statements", adds: "Three steps or more, and statements." },
 ];
 /** The last stage, depth included. */
 export const MAX_STAGE = STAGES[STAGES.length - 1]!.n;
@@ -44,7 +47,24 @@ export const MAX_STAGE = STAGES[STAGES.length - 1]!.n;
  * a difficulty of its own like the negations: on the Path a result offers the next step (stageOffer, the same run as for any stage), never more by itself,
  * and the learner sets it on the Progression page.
  */
-export const LADDER_TOP = 9;
+export const LADDER_TOP = 12;
+
+/**
+ * Which numbering a stored list of stages is in. 2: this ladder. A list kept without it is from the ladder of nine stages (before causes and effects
+ * became stages 7 to 9): there the minds were stages 7 to 9 and the steps of depth 10 to 12 (`fromNineStages`).
+ */
+export const LADDER = 2;
+/**
+ * The stages of a list numbered on the ladder of nine stages, as this ladder numbers them: 0 to 6 as they are, 7 to 12 three higher. Anything else is
+ * dropped. Where the list had stage 6 and one of the minds' stages (7 to 9) on, the new stages 7 to 9 come on with them: they lie between two stages
+ * the learner draws from, and a stage left off there would have its terms' stops come (they follow the highest stage) with no question to follow them.
+ */
+export function fromNineStages(raw: unknown): number[] {
+  const list: unknown[] = typeof raw === "string" ? raw.split(",").map((s) => (s.trim() ? +s : NaN)) : Array.isArray(raw) ? raw : [];
+  const old = list.filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 12);
+  const between = old.includes(6) && old.some((n) => n >= 7 && n <= 9) ? [7, 8, 9] : [];
+  return [...old.filter((n) => n < 7), ...between, ...old.filter((n) => n >= 7).map((n) => n + 3)];
+}
 /** The stages of the ladder as a row of rings shows them (the roadmap's foot, the stage station): those that bring course terms. Stage 0, everyday things alone, is on the Progression page only. */
 export const RING_STAGES: readonly Stage[] = STAGES.filter((s) => s.n >= 1 && s.n <= LADDER_TOP);
 /** The steps of depth that are on: how far past the ladder's last stage the highest stage on is, 0 to MAX_STAGE - LADDER_TOP. */
@@ -248,7 +268,7 @@ export function negationOffer(results: readonly NegOutcome[], negation: Negation
  * The right answers in a row, on questions new at the highest stage that is on (those from a stage below count half, LOWER_CREDIT), after which the next
  * stage comes in: by itself, with a station that says so first. The stages are chapters of one list of terms: a stage that brings new terms comes with the first of them,
  * once the stage below has brought all of its own and fewer terms are open than the learner's pace allows (intro.ts, nextStageDue); the first step of
- * depth (stage 10, after LADDER_TOP) is offered once the last answer on each new term of stage 9 is right (runWanted). The run is for stage 0, which
+ * depth (the stage after LADDER_TOP) is offered once the last answer on each new term of the ladder's last stage is right (runWanted). The run is for stage 0, which
  * brings no terms, for the steps of depth, and for a stage the learner stayed on a while longer or came back down to.
  */
 export const STAGE_STREAK = 5;

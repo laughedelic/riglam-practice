@@ -4,7 +4,7 @@
 // with its ring at the right, the groups of three as headings between them. A tap on a stage's line unfolds what it introduces and its new terms, each with its
 // mark; a term the learner has met opens its card on a page of its own, as its stop showed it, and Back comes to the stages again where they were. While
 // Natural progression is off each stage has its switch left of its name, and the ones left out fade. Reset progression is the last line. The roadmap's foot
-// and the top bar's ring sheet show the same rings in a row, stages 1 to 9 without stage 0 of everyday things (`StageRings`): a tap on one opens the page with
+// and the top bar's ring sheet show the same rings in a row, the ladder's stages without stage 0 of everyday things (`StageRings`): a tap on one opens the page with
 // that stage unfolded. The page is the one home of the progression and the difficulty: the practice options hold neither.
 // The page stands in for Review (state.pathProg; setTab closes it), and Back from it goes where it was opened from: the roadmap or the exercise.
 import type { ComponentChildren } from "preact";
@@ -139,7 +139,7 @@ function FoldLine({ k, title, sub, sw, end, cls = "", stage, children }: { k: st
   </>;
 }
 /** The groups of three stages, by the first stage of each: its numeral. */
-const GROUPS = ["I", "II", "III"], groupNo = (n: number) => GROUPS[STAGES.filter((s) => s.group && s.n <= n).length - 1];
+const GROUPS = ["I", "II", "III", "IV"], groupNo = (n: number) => GROUPS[STAGES.filter((s) => s.group && s.n <= n).length - 1];
 /**
  * A stage: its name and how it stands, its ring at the right; a tap unfolds what it introduces and its new terms. While Natural progression is off, its switch
  * (the last one of the ladder on stays on). The first stage of a group of three comes under the group's heading.

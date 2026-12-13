@@ -6,7 +6,7 @@
 // and none is a guess. Pure functions of the data and of a random source, like the pair draw.
 import type { Cat, Item } from "../ai-shared/data";
 import type { Example } from "../ai-shared/examples";
-import { leavesOpen, spelled, stripDet, upChain } from "../ai-shared/lookup";
+import { groundOf, leavesOpen, spelled, stripDet, upChain } from "../ai-shared/lookup";
 import type { DataIndex } from "../ai-shared/lookup";
 import { catChain, rung, termPhrase } from "./ladder";
 import { cellExample, exampleStage, placeByClass } from "./reference";
@@ -101,9 +101,12 @@ export function itemRows(ix: DataIndex, it: Item, on: Stages, unmet?: Unmet): Pl
   const rows: PlaceRow[] = [], held = heldBack(ix, it) && topStage(on) < HOLD_STAGE, plain = plainWords(ix, it, on, unmet);
   const mind = upChain(ix, it.t).includes("Consciousness"), body = upChain(ix, it.t).includes("Form");
   for (const cat of Object.values(ix.CAT)) {
-    if (!catOpen(cat, on, unmet) || leavesOpen(it, cat.id) || (cat.sense && it.comp) || (it.body && ix.DATA.bodySkip.includes(cat.id))) continue;
+    if (!catOpen(cat, on, unmet) || leavesOpen(ix, it, cat.id) || (cat.sense && it.comp) || (it.body && ix.DATA.bodySkip.includes(cat.id))) continue;
     if (held && physical(ix, cat)) continue;
     const answer = it.c.includes(cat.id), phys = physical(ix, cat);
+    // the ground the data states for this thing and this category (a case of cause and effect) is the whole reason
+    const ground = groundOf(it, cat.id);
+    if (ground) { rows.push({ cat: cat.id, term: cat.term ?? "", phrase: catPhrase(cat), answer, reason: "", why: ground }); continue; }
     let why = plain ? { reason: "", why: "" } : explain(ix, { cls: [it.t], ne: it.ne }, cat, answer);
     // in everyday words, or where the steps of the data say nothing (an everyday category): Form is "anything physical", and the list's own word is the reason
     if (!why.reason) {
@@ -171,9 +174,27 @@ export function placeQuestionRows(ix: DataIndex, ex: Pick<Example, "ne"> & Parti
   return shuffle([...picked, ...chosen], rng);
 }
 
+/**
+ * The rows of a question for a thing of one case of cause and effect (`role`: "the clay which is a cause of this clay pot"): the question is
+ * about the case, so all but one of the rows are the categories of that case the thing is stated in or outside of (those with a ground), as
+ * many as fit, and the rest the course's own (what kind of thing it is). Null when there are too few of either answer to ask.
+ */
+export function caseQuestionRows(ix: DataIndex, it: Item, rng: () => number, size = 6, all: readonly PlaceRow[] = []): PlaceRow[] | null {
+  const of = shuffle(all.filter((r) => groundOf(it, r.cat)), rng), rest = all.filter((r) => !groundOf(it, r.cat));
+  const yes = of.filter((r) => r.answer), no = of.filter((r) => !r.answer), n = Math.min(of.length, size - 1);
+  // one of each answer first where the case has both, then as they come
+  const first = [yes[0], no[0]].filter((r): r is PlaceRow => !!r), picked = [...first, ...of.filter((r) => !first.includes(r))].slice(0, n);
+  const more = placeQuestionRows(ix, it, rng, size, rest, 0.5) ?? [];
+  const rows = [...picked, ...more.filter((r) => r.answer).slice(0, 1), ...more.filter((r) => !r.answer)].slice(0, size);
+  return rows.some((r) => r.answer) && rows.filter((r) => !r.answer).length >= 2 && picked.length ? shuffle(rows, rng) : null;
+}
+
+/** The term a row grades, as an open term is kept (intro.ts, askedKey): for a category about one thing, the stop that introduces it. */
+const rowTerm = (ix: DataIndex, r: PlaceRow): string => ix.CAT[r.cat]?.stop ?? r.cat;
+
 /** The rows with one "no" row, not on an open term, replaced by a "no" row on an open term from `all`; as they are when either is missing. */
-function withOpenRow(rows: readonly PlaceRow[], all: readonly PlaceRow[], open: ReadonlySet<string>, rng: () => number): PlaceRow[] {
-  const add = all.filter((r) => !r.answer && open.has(r.cat)), out = rows.flatMap((r, i) => (!r.answer && !open.has(r.cat) ? [i] : []));
+function withOpenRow(ix: DataIndex, rows: readonly PlaceRow[], all: readonly PlaceRow[], open: ReadonlySet<string>, rng: () => number): PlaceRow[] {
+  const add = all.filter((r) => !r.answer && open.has(rowTerm(ix, r))), out = rows.flatMap((r, i) => (!r.answer && !open.has(rowTerm(ix, r)) ? [i] : []));
   if (!add.length || !out.length) return [...rows];
   const at = out[Math.floor(rng() * out.length)]!, row = add[Math.floor(rng() * add.length)]!;
   return rows.map((r, i) => (i === at ? row : r));
@@ -225,17 +246,17 @@ export function drawPlace(ix: DataIndex, examples: readonly Example[] | null, dr
       // the highest stage's share goes to the terms met whose last answer is not right yet: its things are those that can be asked about one (the things
       // of the highest stage that has any: the elements bring terms and no things, so the things of the senses are asked about them), or, when none of
       // them can be (an open term of a stage below), the things of any stage that can
-      const open = stage === top && draw.open?.size ? draw.open : null, asks = (rows: readonly PlaceRow[]) => rows.some((r) => open!.has(r.cat));
+      const open = stage === top && draw.open?.size ? draw.open : null, asks = (rows: readonly PlaceRow[]) => rows.some((r) => open!.has(rowTerm(ix, r)));
       const can = (t: PlaceThing) => asks(thingRows(ix, t, on, draw.unmet));
       if (open) { const lean = of.filter(can); if (lean.length) of = lean; else { const any = left.filter((t) => t.st !== stage && can(t)); if (any.length) of = any; } }
       while (of.length) {
         const thing = of[Math.floor(draw.rng() * of.length)], all = thingRows(ix, thing, on, draw.unmet);
-        const pick = () => placeQuestionRows(ix, thing, draw.rng, draw.size, all, near, plainRows(high, draw.size));
+        const pick = () => (thing.item?.role ? caseQuestionRows(ix, thing.item, draw.rng, draw.size, all) : placeQuestionRows(ix, thing, draw.rng, draw.size, all, near, plainRows(high, draw.size)));
         let rows = pick();
         // the rows are a sample of the thing's: a few more tries for one with an open term in it
         for (let k = 0; open && rows && !asks(rows) && asks(all) && k < 6; k++) rows = pick() ?? rows;
         // still none (a stage with many terms leaves each a small share of the rows): a "no" row gives way to one on an open term
-        if (open && rows && !asks(rows)) rows = withOpenRow(rows, all, open, draw.rng);
+        if (open && rows && !asks(rows)) rows = withOpenRow(ix, rows, all, open, draw.rng);
         if (rows) return { thing, rows };
         of = of.filter((t) => t !== thing);
       }

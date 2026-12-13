@@ -2,7 +2,7 @@
 // category pairs, and the draw of the next pair. Functions of the term data (a DataIndex), with the randomness passed
 // in, so the same data and the same random numbers give the same pairs.
 import type { DrillData, Item } from "../ai-shared/data";
-import { catByLabel, leavesOpen } from "../ai-shared/lookup";
+import { catByLabel, leavesOpen, standing } from "../ai-shared/lookup";
 import type { DataIndex } from "../ai-shared/lookup";
 import { CELLS, NEG_CELL, negLabel, negSides, plainLabel } from "../ai-shared/relations";
 import type { CellId, Neg, RelKey } from "../ai-shared/relations";
@@ -25,12 +25,16 @@ export const FEATURE: ReadonlySet<string> = new Set([
   "wooden", "metal", "glass", "plastic", "fabric", "leather", "ceramic", "paper", "white", "black", "red", "green", "blue", "yellow", "round", "square", "hot", "cold", "electric",
 ]);
 
+/** Whether a thing of one case (`role`: "the clay which is a cause of this clay pot") is kept out of these categories: it is drawn only where one of them is about a case (`listed`). */
+const offCase = (ix: DataIndex, it: Pick<Item, "role">, a: string, b: string): boolean => !!it.role && !ix.CAT[a].listed && !ix.CAT[b].listed;
+
 /**
- * Whether the item can be used for the two categories: not one whose name leaves either open ("a chair" for wooden things), no
+ * Whether the item can be used for the two categories: not one that says nothing about either (its name leaves it open, "a chair" for wooden
+ * things, or nothing is stated of it for a category about one case: `leavesOpen`), no thing of a case where neither category is about one, no
  * sense-object items for sense categories, no body items where the body is skipped.
  */
 export function inUniverse(ix: DataIndex, it: Item, a: string, b: string): boolean {
-  if (leavesOpen(it, a, b)) return false;
+  if (leavesOpen(ix, it, a, b) || offCase(ix, it, a, b)) return false;
   const sense = ix.CAT[a].sense || ix.CAT[b].sense;
   if (sense && it.comp) return false;
   if (it.body && (ix.DATA.bodySkip.includes(a) || ix.DATA.bodySkip.includes(b))) return false;
@@ -40,7 +44,7 @@ export function inUniverse(ix: DataIndex, it: Item, a: string, b: string): boole
 /** More references for the cells of a pair of categories (the reference examples, src/domain/reference.ts): an example per cell it can fill, with `ne` where it does not exist. */
 export type Witnesses = (a: string, b: string) => Record<CellId, readonly { n: string; ne?: boolean }[]>;
 
-// Per category, what each item (by its place in the list) is: 1 in it, 2 left open by its name, 0 neither. The pool and the syllogism
+// Per category, what each item (by its place in the list) is: 1 in it, 2 left open (by its name, or with nothing stated: `standing`), 0 outside it. The pool and the syllogism
 // drill ask for the cells of every pair, so the lists are read once per data, not once per pair; kept per data, as in syllogism.ts.
 const OUT = 0, IN = 1, OPEN = 2;
 const memberships = new WeakMap<DrillData, Map<string, Uint8Array>>();
@@ -49,7 +53,7 @@ function membership(ix: DataIndex, cat: string): Uint8Array {
   if (!byCat) memberships.set(ix.DATA, (byCat = new Map()));
   let m = byCat.get(cat);
   if (!m) {
-    m = Uint8Array.from(ix.DATA.items, (it) => (it.may?.includes(cat) ? OPEN : it.c.includes(cat) ? IN : OUT));
+    m = Uint8Array.from(ix.DATA.items, (it) => { const s = standing(ix, it, cat); return s === "open" ? OPEN : s === "in" ? IN : OUT; });
     byCat.set(cat, m);
   }
   return m;
@@ -59,10 +63,10 @@ function membership(ix: DataIndex, cat: string): Uint8Array {
 export function cellsFor(ix: DataIndex, a: string, b: string): Record<CellId, Item[]> {
   const out: Record<CellId, Item[]> = { both: [], anb: [], bna: [], nei: [] };
   const A = membership(ix, a), B = membership(ix, b), items = ix.DATA.items;
-  const sense = ix.CAT[a].sense || ix.CAT[b].sense, body = ix.DATA.bodySkip.includes(a) || ix.DATA.bodySkip.includes(b);
+  const sense = ix.CAT[a].sense || ix.CAT[b].sense, body = ix.DATA.bodySkip.includes(a) || ix.DATA.bodySkip.includes(b), cases = !!ix.CAT[a].listed || !!ix.CAT[b].listed;
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
-    if (A[i] === OPEN || B[i] === OPEN || (sense && it.comp) || (body && it.body)) continue; // as inUniverse
+    if (A[i] === OPEN || B[i] === OPEN || (sense && it.comp) || (body && it.body) || (it.role && !cases)) continue; // as inUniverse
     const x = A[i] === IN, y = B[i] === IN;
     out[x && y ? "both" : x ? "anb" : y ? "bna" : "nei"].push(it);
   }
@@ -120,9 +124,13 @@ function noteFor(p: Names & { relation: RelKey }, plain?: Names & { relation: Re
   return t[p.relation];
 }
 
-/** Whether the items of the data can tell the relation of two different categories: not a pair the data lists as no-pair, and not an everyday category with a sense one. */
+/**
+ * Whether the items of the data can tell the relation of two different categories: not a pair the data lists as no-pair, not an everyday category
+ * with a sense one, and a category about one case (`pairs`: "causes of this clay pot") only with the categories it names, each a pair a source states.
+ */
 export function judgeable(ix: DataIndex, a: string, b: string): boolean {
   const A = ix.CAT[a], B = ix.CAT[b];
+  if ((A.pairs && !A.pairs.includes(b)) || (B.pairs && !B.pairs.includes(a))) return false;
   if ((ix.DATA.nopair || []).some((x) => x.join("|") === [a, b].sort().join("|"))) return false;
   return !((A.kind === "everyday" || B.kind === "everyday") && (A.sense || B.sense));
 }
@@ -306,8 +314,8 @@ const FRESH_THREE = 2.5;
 /** The weight of a pair of two everyday categories from stage 1 on, against 1 for a pair with a course category (stage 0 is only such pairs, and a third of stage 5 is). */
 export const EVERYDAY_ONLY = 0.35;
 
-/** Whether the pair is of two everyday categories, with no course term in it. */
-const everydayOnly = (ix: DataIndex, c: PoolEntry): boolean => ix.CAT[c.a].kind === "everyday" && ix.CAT[c.b].kind === "everyday";
+/** Whether the pair is of two everyday categories, with no course term in it. A category about one thing that applies a term ("causes of this clay pot", `stop`) has one. */
+const everydayOnly = (ix: DataIndex, c: PoolEntry): boolean => [c.a, c.b].every((id) => ix.CAT[id].kind === "everyday" && !ix.CAT[id].stop);
 
 /** A relation with fewer pairs than this in reach is drawn in proportion to how many it has, so that its one or two pairs do not come back every few questions. */
 const THIN_RELATION = 8;
@@ -317,7 +325,7 @@ const THIN_RELATION = 8;
  * wrong. With `stages`, from the pairs those stages can draw, the stage comes first: half the time (or `newShare`) the highest, else one of the
  * stages below, each as likely as the others (not each pair: stage 0 has a third of all the pairs), a stage made of pairs of two everyday
  * categories counting for less (EVERYDAY_ONLY) once a course term is in play; the highest stage's share goes to the pairs with an `open` term, at
- * whatever stage, while one can be drawn (a named term of the highest stage shares its category's pairs: the two truths of stage 9 are said on those
+ * whatever stage, while one can be drawn (a named term of the highest stage shares its category's pairs: the two truths of stage 12 are said on those
  * of functional and permanent things).
  */
 export function chooseEntry(ix: DataIndex, full: readonly PoolEntry[], st: DrawState): PoolEntry {
@@ -338,7 +346,7 @@ export function chooseEntry(ix: DataIndex, full: readonly PoolEntry[], st: DrawS
     const below = [...size.keys()].filter((s) => s !== top).sort((a, b) => a - b);
     const weight = (s: number) => (top >= 1 ? 1 - (1 - EVERYDAY_ONLY) * ((plain.get(s) || 0) / size.get(s)!) : 1);
     // the highest stage's pairs, and those of the categories of the open terms: a named term opens in a later stage than its category (intro.ts, stopCat)
-    const oc = st.open?.size ? termCats(st.open) : null, ofTop = (c: (typeof all)[number]) => c.st === top || (!!oc && (oc.has(c.a) || oc.has(c.b)));
+    const oc = st.open?.size ? termCats(ix, st.open) : null, ofTop = (c: (typeof all)[number]) => c.st === top || (!!oc && (oc.has(c.a) || oc.has(c.b)));
     let stage = top;
     if (below.length && (!all.some(ofTop) || rng() >= (st.newShare ?? 0.5))) {
       let x = rng() * below.reduce((sum, s) => sum + weight(s), 0);
@@ -348,7 +356,7 @@ export function chooseEntry(ix: DataIndex, full: readonly PoolEntry[], st: DrawS
     pool = all.filter((c) => (stage === top ? ofTop(c) : c.st === stage));
     // the new questions go to the terms met whose last answer is not right yet, wherever they are: a new term waits while too many are
     if (stage === top && st.open?.size) {
-      const cats = termCats(st.open), lean = all.filter((c) => cats.has(c.a) || cats.has(c.b));
+      const cats = termCats(ix, st.open), lean = all.filter((c) => cats.has(c.a) || cats.has(c.b));
       if (lean.length) pool = lean;
     }
   }

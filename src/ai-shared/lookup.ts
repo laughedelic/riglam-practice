@@ -49,6 +49,9 @@ export function makeIndex(DATA: DrillData): DataIndex {
   const ITEMIDX = table<Item>();
   const put = (k: string, it: Item) => { if (k && !ITEMIDX[k]) ITEMIDX[k] = it; };
   for (const it of DATA.items) { const k = spelled(it.n); put(k, it); put(stripDet(k), it); }
+  // a thing of one case says "this clay pot" inside its name; a learner may write "the clay which is a cause of the clay pot". Never over
+  // another thing's name, and not for a name that begins with "this": "the book" stays the practice list's book (matchFor finds "this book" where a pair is about it)
+  for (const it of DATA.items) if (it.role) { const k = stripDet(spelled(it.n)); if (!k.startsWith("this ")) for (const d of ["the", "a", "an"]) put(k.replace(/\bthis /g, d + " "), it); }
   const ALIASIDX = table<Item>();
   for (const [k, v] of Object.entries(DATA.aliases || {})) {
     const it = DATA.items.find((i) => i.n === v);
@@ -126,9 +129,27 @@ export function categoryOf(ix: DataIndex, text: unknown): string | null {
   const term = termNamed(ix, k);
   return (term && ix.DATA.cats.find((c) => c.kind === "dudra" && c.term === term)?.id) || null;
 }
-/** Whether the item's name leaves one of the categories open ("a chair" may be wooden): then the item says nothing about it. */
-export const leavesOpen = (it: Pick<Item, "may">, ...cats: readonly (string | null | undefined)[]): boolean =>
-  !!it.may?.length && cats.some((c) => !!c && it.may!.includes(c));
+/**
+ * How a thing stands to a category: in it, outside it, or open. Open: its name leaves the quality open ("a chair" may be wooden: `may`), or
+ * nothing is stated where only statements count: a `listed` category (whether a chair is a cause of this clay pot), and any everyday
+ * category for a `role` thing (whether the clay which is a cause of this clay pot is red). An open thing says nothing about the category.
+ */
+export function standing(ix: DataIndex, it: Pick<Item, "c" | "may" | "out" | "role">, cat: string): "in" | "out" | "open" {
+  if (it.may?.includes(cat)) return "open";
+  if (it.c.includes(cat)) return "in";
+  if (it.out?.includes(cat)) return "out";
+  const c = ix.CAT[cat];
+  return c && (c.listed || (it.role && c.kind === "everyday")) ? "open" : "out";
+}
+/** Whether the item says nothing about one of the categories (`standing`): its name leaves it open ("a chair" may be wooden), or nothing is stated of it. */
+export const leavesOpen = (ix: DataIndex, it: Pick<Item, "c" | "may" | "out" | "role">, ...cats: readonly (string | null | undefined)[]): boolean =>
+  cats.some((c) => !!c && standing(ix, it, c) === "open");
+/** The ground the data states for the thing and the category, in plain words, or null (`Item.why`). */
+export const groundOf = (it: Pick<Item, "why">, cat: string | null | undefined): string | null =>
+  (cat && it.why?.find(([cats]) => cats.includes(cat))?.[1]) || null;
+/** The grounds the data states for the thing and these categories, each once, in order. */
+export const groundsOf = (it: Pick<Item, "why">, cats: readonly (string | null | undefined)[]): string[] =>
+  [...new Set(cats.map((c) => groundOf(it, c)).filter((s): s is string => !!s))];
 /** The practice item a learner's words name, or null. With `exactOnly` aliases do not count. */
 export function matchItem(ix: DataIndex, text: unknown, exactOnly?: boolean): Item | null {
   const k = spelled(text);
@@ -138,6 +159,23 @@ export function matchItem(ix: DataIndex, text: unknown, exactOnly?: boolean): It
   if (exactOnly) return null;
   for (const t of tries) if (ix.ALIASIDX[t]) return ix.ALIASIDX[t];
   return null;
+}
+
+/**
+ * The practice item a learner's words name in a pair of these categories. As `matchItem`, and where one of the categories is about one thing
+ * (`listed`), words that point at a thing of that case name it: "the clay pot" or "clay pot" is this clay pot, and a short name is the thing it
+ * stands for there ("the clay", "the potter": `Item.short`), but only a thing the pair's category states, in or out. Of two things with one short
+ * name the one both categories state comes first. With "a" or "an" the words name any such thing ("a clay pot" is not this one), with "my" or
+ * "your" another one, and they stay as `matchItem` has them. A short name counts with `exactOnly` too: inside its case it leaves no detail of the thing open.
+ */
+export function matchFor(ix: DataIndex, text: unknown, cats: readonly (string | null | undefined)[], exactOnly?: boolean): Item | null {
+  const it = matchItem(ix, text, exactOnly), about = cats.filter((c): c is string => !!c && !!ix.CAT[c]?.listed), k = spelled(text);
+  if (it?.role || !about.length || !k || /^(a|an|some|my|your) /.test(k)) return it;
+  const bare = stripDet(k).replace(/^this /, ""), stated = (x: Item) => about.some((c) => standing(ix, x, c) !== "open");
+  const own = ix.ITEMIDX["this " + bare];
+  if (own?.role && stated(own)) return own;
+  const named = ix.DATA.items.filter((x) => x.role && stated(x) && x.short?.some((n) => spelled(n) === bare));
+  return named.find((x) => cats.every((c) => !c || standing(ix, x, c) !== "open")) ?? named[0] ?? it;
 }
 
 /** How alike two strings are, from 0 to 1: one minus their edit distance (Levenshtein) over the length of the longer one. */
