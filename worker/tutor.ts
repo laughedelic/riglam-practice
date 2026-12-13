@@ -19,7 +19,7 @@ export function parseRequest(body: unknown): Parsed {
   if (!body || typeof body !== "object" || Array.isArray(body)) return bad("bad_request", "the body is not an object");
   const { kind, cats, turns, quorum, examples, share } = body as Record<string, unknown>;
   if (kind !== "chat" && kind !== "explain") return bad("bad_request", "unknown kind");
-  if (!Array.isArray(cats) || cats.length > LIMITS.cats || cats.some((c) => typeof c !== "string" || c.length > 100)) return bad("bad_request", "cats must be at most two short strings");
+  if (!Array.isArray(cats) || cats.length > LIMITS.cats || cats.some((c) => typeof c !== "string" || c.length > 100)) return bad("bad_request", "cats must be at most three short strings");
   if (!Array.isArray(turns) || turns.length < 1) return bad("bad_request", "turns must be a list");
   if (turns.length > LIMITS.turns) return bad("prompt_too_large", "too many turns");
   let chars = 0;

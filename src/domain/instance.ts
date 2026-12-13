@@ -302,6 +302,8 @@ export interface InstanceRow {
   reason: string;
   /** a second sentence when the reason needs one (the exclusion that makes a "no") */
   why: string;
+  /** Claude settled this row (or left it open), where the data could not tell: `reason` is then Claude's (applyInstanceVerdict) */
+  by?: "claude";
 }
 
 /**
@@ -367,6 +369,8 @@ export interface InstanceResult {
   rows: InstanceRow[];
   /** where the answer is not right and something is in all of them: a practice item that is, with its rows */
   example: { thing: string; rows: InstanceRow[] } | null;
+  /** Claude judged what the data left open (applyInstanceVerdict); `v` is then the verdict with Claude's rows */
+  by?: "claude";
 }
 
 /**
@@ -412,4 +416,42 @@ export function instanceGraded(q: InstanceQuestion, res: Pick<InstanceResult, "v
   if (res.v !== "ok") return [];
   const key = (cat: string) => (ix ? askedKey(ix, cat, q.labels[q.cats.indexOf(cat)]) : cat);
   return (none && q.apart ? [q.apart.a, q.apart.b] : q.cats).map((cat) => ({ cat: key(cat), ok: true }));
+}
+
+/** The verdict at the end of a line of Claude's: " => yes", " => no", " => unsure". */
+const VERDICT_END = /\s*=>\s*(yes|no|unsure)\W*$/i;
+const labelKey = (s: string) => s.replace(/[*"“”‘’']/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/**
+ * Claude's lines on the categories of an answer the data left open (src/ai-shared/instance.ts, INSTANCE_CHECK): for each category its verdict and its reason, by the
+ * category's label, or, when the labels do not match, in the order of the set when there is one verdict line for each. Null when they cannot be read for every category.
+ */
+export function parseInstanceVerdict(text: string | null | undefined, labels: readonly string[]): { answer: boolean | null; reason: string }[] | null {
+  const lines = String(text || "").split("\n").map((l) => l.replace(/^[-•*\s]+/, "").replace(/\*\*/g, "").trim()).filter((l) => VERDICT_END.test(l));
+  const read = (l: string) => {
+    const m = VERDICT_END.exec(l)!, v = m[1].toLowerCase(), body = l.slice(0, m.index).trim(), i = body.indexOf(":");
+    return { label: i > 0 ? labelKey(body.slice(0, i)) : "", reason: (i > 0 ? body.slice(i + 1) : body).trim().replace(/[.;,]+$/, ""), answer: v === "yes" ? true : v === "no" ? false : null };
+  };
+  const all = lines.map(read), keys = labels.map(labelKey);
+  const by = keys.map((k) => all.find((x) => x.label === k));
+  const got = by.every(Boolean) ? by : all.length === labels.length ? all : null;
+  return got ? got.map((x) => ({ answer: x!.answer, reason: x!.reason })) : null;
+}
+
+/**
+ * The result once Claude has judged an answer the data left open: the rows the data settled stay as they are; the others take Claude's verdict and reason (`by`
+ * "claude"). The verdict is wrong when a row says no, right when every row says yes, and open while Claude leaves one unsure. Null when there is nothing to settle
+ * (the result is not open) or Claude's lines cannot be read for every category.
+ */
+export function applyInstanceVerdict(q: Pick<InstanceQuestion, "cats" | "labels">, ir: InstanceResult, text: string | null | undefined): InstanceResult | null {
+  if (ir.v !== "open") return null;
+  const said = parseInstanceVerdict(text, q.labels);
+  if (!said) return null;
+  const rows: InstanceRow[] = q.cats.map((cat, i) => {
+    const had = ir.rows.find((r) => r.cat === cat);
+    if (had && had.answer !== null) return had;
+    return { cat, label: q.labels[i] ?? cat, answer: said[i].answer, reason: said[i].reason, why: "", by: "claude" };
+  });
+  const v = rows.some((r) => r.answer === false) ? "bad" : rows.every((r) => r.answer) ? "ok" : "open";
+  return { ...ir, v, rows, by: "claude", example: v === "ok" ? null : ir.example };
 }

@@ -27,7 +27,7 @@ import { FlagEditor, TutorText } from "./flags.tsx";
 import { refreshPath } from "./index.tsx";
 import { CASE } from "./parts.tsx";
 import { TopBar } from "./shell.tsx";
-import { StoredAnswer, isOpen, toggleOpen } from "./stored.tsx";
+import { StoredAnswer, StoredInstance, isOpen, toggleOpen } from "./stored.tsx";
 import { D, Fig, Gap, Icon, Minis, St, Sx, Words } from "./ui.tsx";
 
 const NAME: Record<string, string> = { practice: "Relations", debate: "Pervasions", find: "Find a pair", syllogism: "Syllogisms", categories: "Categories", instance: "Find an instance" };
@@ -186,8 +186,9 @@ function FlagRow({ f }: { f: FlagDoc }) {
   const auto = !!f.auto, doc = answerOf(f), what = auto ? (f.thing ? "“" + f.thing + "” · " : "") + "Quorum (automatic)"
     : flaggedPart(f as any, mname), where = "rv:" + f.id;
   const editing = editingAt(where) || editingAt("rr:" + f.id), k = "g:" + f.id, open = isOpen(k) || editing;
-  const pair = f.pair ? f.pair.a + " · " + f.pair.b : doc ? doc.a + " · " + doc.b : "A flag";
-  const ctx = doc ? noteContext(doc) : f.pair ? { p: f.pair, accepted: () => false } : undefined;
+  const inst = !!doc && (doc as any).mode === "instance";     // Find an instance: a set of categories, no pair
+  const pair = f.pair ? f.pair.a + " · " + f.pair.b : inst ? ((doc as any).labels || []).join(" · ") : doc ? doc.a + " · " + doc.b : "A flag";
+  const ctx = inst ? undefined : doc ? noteContext(doc) : f.pair ? { p: f.pair, accepted: () => false } : undefined;
   return <>
     <St d={<span class={"pmk flag " + f.state}><Icon n="flag" /></span>} cls={"trow can" + (open ? " open" : "")}><button type="button" class="trb" aria-expanded={open ? "true" : "false"} onClick={() => toggleOpen(k)}>
       <span class="ex2">{flagStateText(f.state, state.reports ? isSent(f) : undefined, f.review && f.review.state) + " · " + dayOf(f.at)}</span><b>{pair}</b><span class="rs">{what}</span><span class="arr"><Icon n="chev" /></span></button></St>
@@ -195,7 +196,7 @@ function FlagRow({ f }: { f: FlagDoc }) {
       <St d={<D cls="sub tut" />} cls="sb psaid"><span class="lab">{what}</span>{f.asked ? <p class="pq">{f.asked}</p> : null}<div class="tsay"><TutorText text={f.shown || ""} ctx={ctx} /></div>
         {f.note ? <p class="xnote"><b>Your note: </b>{f.note}</p> : null}{f.suggest ? <p class="xnote"><b>It should be: </b>{f.suggest}</p> : null}
         <Reply f={f} /><FlagEditor where={where} /></St>
-      {doc ? <StoredAnswer doc={doc} k={k} /> : <St d={<span />} cls="pnote2"><p class="xnote">The answer this flag was made on is not saved on this device.</p></St>}
+      {inst ? <StoredInstance doc={doc as any} k={k} /> : doc ? <StoredAnswer doc={doc} k={k} /> : <St d={<span />} cls="pnote2"><p class="xnote">The answer this flag was made on is not saved on this device.</p></St>}
       <St d={<span />} cls="pacts">
         {auto && f.state === "new" ? <button type="button" class="pbtn quiet" onClick={() => setFlagState(f.id, "reviewed")}>Reviewed</button> : null}
         {auto && f.state !== "resolved" ? <button type="button" class="pbtn quiet" onClick={() => setFlagState(f.id, "resolved")}>Resolved</button> : null}

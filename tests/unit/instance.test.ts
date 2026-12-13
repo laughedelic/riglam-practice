@@ -3,7 +3,7 @@
 import { expect, test } from "vitest";
 import { makeExampleIndex, makeIndex } from "../../src/ai-shared";
 import type { DrillData, Example } from "../../src/ai-shared";
-import { apartOf, drawInstance, gradeInstance, inAll, instanceGraded, instanceKey, instanceQuestion, itemStageIn, setStage } from "../../src/domain/instance";
+import { apartOf, applyInstanceVerdict, drawInstance, gradeInstance, inAll, instanceGraded, instanceKey, instanceQuestion, itemStageIn, parseInstanceVerdict, setStage } from "../../src/domain/instance";
 import { HOLD_STAGE, catStage } from "../../src/domain/stages";
 import openData from "../../src/data/drill-data.json";
 
@@ -299,4 +299,42 @@ test("instanceGraded: a right thing ticks each category of the set, a right \"no
     expect(instanceGraded(a, none, true).map((g) => g.cat).sort()).toEqual([a.apart.a, a.apart.b].sort());
     expect(instanceGraded(a, none, true).every((g) => g.ok)).toBe(true);
   }
+});
+
+test("parseInstanceVerdict: Claude's line for each category, by its label in any case and with Markdown, else in order when there is one verdict line for each", () => {
+  const text = "- **Round things**: it is a ball, which is round => yes\nRed things: “a ball” does not say its color => unsure\nExplanation: look at the color.";
+  expect(parseInstanceVerdict(text, ["red things", "round things"])).toEqual([
+    { answer: null, reason: "“a ball” does not say its color" },
+    { answer: true, reason: "it is a ball, which is round" },
+  ]);
+  expect(parseInstanceVerdict("Red: it is red => yes\nRound: it is flat => no.", ["red things", "round things"])).toEqual([
+    { answer: true, reason: "it is red" }, { answer: false, reason: "it is flat" },
+  ]);
+  expect(parseInstanceVerdict("Red things: it is red => yes", ["red things", "round things"]), "a category without a verdict").toBeNull();
+  expect(parseInstanceVerdict("", ["red things"])).toBeNull();
+});
+
+test("applyInstanceVerdict: a thing the data does not know takes Claude's rows and verdict; rows the data settled stay; a settled answer is left alone", () => {
+  const set = q(["red", "round"]), open = gradeInstance(ix(), set, { text: "a ripe tomato" }, null, seeded(2));
+  expect(open).toMatchObject({ v: "open", from: null, rows: [] });
+  const ok = applyInstanceVerdict(set, open, "Red things: its skin is red => yes\nRound things: it is round => yes")!;
+  expect(ok).toMatchObject({ v: "ok", by: "claude", example: null });
+  expect(ok.rows).toEqual([
+    { cat: "red", label: set.labels[0], answer: true, reason: "its skin is red", why: "", by: "claude" },
+    { cat: "round", label: set.labels[1], answer: true, reason: "it is round", why: "", by: "claude" },
+  ]);
+  expect(applyInstanceVerdict(set, open, "Red things: it is red => yes\nRound things: it is long => no")).toMatchObject({ v: "bad", by: "claude" });
+  const unsure = applyInstanceVerdict(set, open, "Red things: it may be green => unsure\nRound things: it is round => yes")!;
+  expect(unsure).toMatchObject({ v: "open", by: "claude" });
+  expect(applyInstanceVerdict(set, open, "no verdicts here")).toBeNull();
+  // "ball" leaves the color of a red ball open: Claude settles that row only; the data's "forms" stays as the data says it, whatever Claude wrote
+  const formed = q(["red", "form"]), loose = gradeInstance(ix(), formed, { text: "ball" });
+  expect(loose.v).toBe("open");
+  const kept = loose.rows.find((r) => r.cat === "form")!;
+  expect(kept.answer).toBe(true);
+  const after = applyInstanceVerdict(formed, loose, `Red things: a ball does not say its color => unsure\n${formed.labels[1]}: it is a sound => no`)!;
+  expect(after.rows.find((r) => r.cat === "form")).toEqual(kept);
+  expect(after.rows.find((r) => r.cat === "red")).toMatchObject({ answer: null, by: "claude" });
+  expect(after.v).toBe("open");
+  expect(applyInstanceVerdict(set, gradeInstance(ix(), set, { text: "a red ball" }), "Red things: x => no\nRound things: y => no"), "settled by the data").toBeNull();
 });

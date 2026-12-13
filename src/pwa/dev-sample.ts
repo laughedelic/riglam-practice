@@ -53,9 +53,23 @@ const explainSyllogism = (): string => [
   "Misconception: none.",
 ].join("\n");
 
+/** What the card of Find an instance starts with (src/ai-shared/instance.ts): a line for each category, which ends in a verdict when the app asks for a check. */
+const INSTANCE_CARD = "This is the Find an instance mode.";
+function explainInstance(all: string, check: boolean): string {
+  const labels = [...new Set([...(/CARD \(from the reference's term data; the categories in the order shown\):\n(.*)/.exec(all)?.[1] ?? "").matchAll(/"label":"([^"]+)"/g)].map((m) => m[1]))];
+  const verdicts = ["yes", "no", "unsure"];
+  return [
+    ...labels.map((l, i) => `${l[0].toUpperCase() + l.slice(1)}: ${DEV_MARK}, no model was asked, so it ${i % 3 === 1 ? "is not one" : "is one"}` + (check ? ` => ${verdicts[i % 3]}` : "")),
+    `Explanation: ${DEV_MARK}. Look at what the thing is, then at each category.`,
+    "Misconception: none.",
+  ].join("\n");
+}
+
 function reply(turns: Turns): string {
-  const ask = askOf(lastUserText(turns));
-  if (/^Explain this answer/.test(ask) && (typeof turns === "string" ? turns : turns.map((t) => t.content).join("\n")).includes(SYLLOGISM_CARD)) return explainSyllogism();
+  const all = typeof turns === "string" ? turns : turns.map((t) => t.content).join("\n"), last = lastUserText(turns);
+  if (all.includes(INSTANCE_CARD) && /^(Judge|Explain) this answer/m.test(last)) return explainInstance(all, /^Judge this answer/m.test(last));
+  const ask = askOf(last);
+  if (/^Explain this answer/.test(ask) && all.includes(SYLLOGISM_CARD)) return explainSyllogism();
   if (/^Explain this (answer|debate)/.test(ask)) return explain(ask);
   return `${DEV_MARK}: no model is called here. You asked: “${ask.slice(0, 160)}”`;
 }

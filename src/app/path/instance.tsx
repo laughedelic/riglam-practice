@@ -1,6 +1,7 @@
 // Find an instance on the Path: 1 the categories, each a stop, and the answer under them: a thing written in the field (the things the data
 // knows are offered as the words are typed), or "nothing is"; then the result: the verdict, the answer, a row for each category with the
-// reason, why nothing can be all of them, or a thing that is. The steps are instance/flow.ts; the tutor has no part here yet.
+// reason, why nothing can be all of them, or a thing that is, and Claude's row: a thing the reference cannot place in every category is checked by Claude
+// (Check & explain), whose verdict settles the rows left open, each with Claude's reason. The steps are instance/flow.ts, Claude's part instance/tutor.ts.
 import type { ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 import { state } from "../state.js";
@@ -11,10 +12,13 @@ import { spelled, stripDet } from "../../ai-shared/lookup.ts";
 import { catPhrase } from "../../domain/instance.ts";
 import type { InstanceQuestion, InstanceResult, InstanceRow } from "../../domain/instance.ts";
 import { refreshPath } from "./index.tsx";
-import { ErrLines, GuideNote, SkipMark, StageOffer, Verdict, u0 } from "./parts.tsx";
+import { ErrLines, GuideNote, SkipMark, StageOffer, Verdict, WhyRow, u0 } from "./parts.tsx";
 import { Scroll } from "./scroll.tsx";
 import { nextKind, nextName } from "./next.ts";
 import { Foot, PreStation, SkipSide, Station, TopBar, VoiceField } from "./shell.tsx";
+import { FlagBtn, FlagEditor, explainCase } from "./flags.tsx";
+import { TermText } from "./terms.tsx";
+import { WaitStop } from "./wait.tsx";
 import { D, Gap, Head, Mark, St, Sx, nofillInput } from "./ui.tsx";
 import { ThreadTop } from "./daily.tsx";
 
@@ -84,22 +88,31 @@ function AskStep({ kb }: { kb: boolean }) {
 const MARK = (a: boolean | null) => (a ? "ok" : a === false ? "no" : "pt");
 /** Why the thing is, or is not, in a category: the steps of the data, a sentence. */
 const because = (r: InstanceRow) => [r.reason ? cap(r.reason) + "." : "", r.why].filter(Boolean).join(" ");
-/** A category for the thing: its label, the mark, the reason. */
-const Row = ({ r }: { r: InstanceRow }) => <St d={<D cls={"sub " + MARK(r.answer)} />} cls={"sb exr catrow" + (r.answer === false ? " wrong" : "")}>
-  <div class="line1"><b class="catp">{r.label}</b><Mark m={MARK(r.answer)} /></div>{because(r) ? <p class="xnote">{because(r)}</p> : null}</St>;
+/** A category for the thing: its label, the mark, the reason; Claude's reason under a rule in Claude's color where Claude settled it. `busy`: Claude is checking the rows the reference left open. */
+const Row = ({ r, busy = false }: { r: InstanceRow; busy?: boolean }) => {
+  const wait = busy && r.answer === null && !r.by;
+  return <St d={<D cls={"sub " + (wait ? "pthink" : MARK(r.answer))} />} cls={"sb exr catrow" + (r.answer === false ? " wrong" : "") + (r.by ? " tut" : "")}>
+    <div class="line1"><b class="catp">{r.label}</b>{wait ? null : <Mark m={MARK(r.answer)} />}</div>
+    {r.by ? <div class="tnote" role="group" aria-label="Claude’s note"><div class="tuth"><FlagBtn c={explainCase(r.reason, "cat:" + r.label, r.label)} where={"pop:" + r.cat} /></div>
+      <p class="tt"><TermText text={cap(r.reason) + (r.answer === null ? " (left open)" : "")} where={"ir" + r.cat} /></p></div>
+      : because(r) ? <p class="xnote">{because(r)}</p> : null}
+    {r.by ? <FlagEditor where={"pop:" + r.cat} /> : null}</St>;
+};
 
 function verdictOf(s: InstanceQuestion, ir: InstanceResult, none: boolean): { v: "ok" | "no" | "pt"; word: string; sub: string } {
   const all = allOf(s.cats.length);
-  if (ir.v === "ok") return { v: "ok", word: "Right", sub: none ? "nothing can be " + all : ir.thing + " is " + (s.cats.length === 1 ? catPhrase(state.CAT[s.cats[0]]) : all) };
+  if (ir.v === "ok") return { v: "ok", word: "Right", sub: none ? "nothing can be " + all : ir.thing + " is " + (s.cats.length === 1 ? catPhrase(state.CAT[s.cats[0]]) : all) + (ir.by ? " · checked by Claude" : "") };
+  if (ir.v === "open" && ir.by) return { v: "pt", word: "Not settled", sub: "Claude leaves a category open" };
   if (ir.v === "open") return { v: "pt", word: "Not checked", sub: ir.from ? "not every category is settled for it" : "the reference does not know it" };
   const miss = ir.rows.find((r) => r.answer === false);
-  return { v: "no", word: "Not quite", sub: none ? "something is" : !s.possible ? "nothing can be " + all : miss ? "it is not among the " + miss.label : "not every category" };
+  return { v: "no", word: "Not quite", sub: (none ? "something is" : !s.possible ? "nothing can be " + all : miss ? "it is not among the " + miss.label : "not every category") + (ir.by ? " · checked by Claude" : "") };
 }
 
 function ResultStep() {
   const u = u0(), s = q(), ir = u.ir as InstanceResult, none = !!u.none, { v, word, sub } = verdictOf(s, ir, none);
+  const open = ir.v === "open" && !ir.by, busy = !!u.ctl && ir.v === "open";
   const note: ComponentChildren = ir.from === "example" ? "one of the reference examples"
-    : ir.from || none ? null : s.possible ? "only the things the reference knows are checked here" : "whatever it is, nothing can be " + allOf(s.cats.length);
+    : ir.from || none ? null : ir.by ? "the reference does not know it; Claude checked it" : s.possible ? "only the things the reference knows are checked here" : "whatever it is, nothing can be " + allOf(s.cats.length);
   return <>
     <Scroll>
       <Sx cls="walked first"><ThreadTop done /><Head d={<D cls="sec done" />} h="1 Instance" sub="checked" /><Gap h={4} /><CatStops s={s} sm /><Gap h={6} /></Sx>
@@ -107,15 +120,17 @@ function ResultStep() {
       <Sx cls="walked"><St d={<D cls={"sub " + (v === "ok" ? "ok" : v)} />} cls="sb exr">
         <span class="lab">your answer</span><div class="line1"><span class={"ans2" + (none ? " nil" : v === "no" ? " no" : "")}>{none ? noneText(s.cats.length) : said()}</span></div>
         {note ? <p class="xnote">{note}</p> : null}</St></Sx>
-      {ir.rows.length ? <Sx cls={ir.rows.some((r) => r.answer === false) ? "nop" : "okp"}><p class="pgh"><b>{ir.thing}</b><span>in each category</span></p>{ir.rows.map((r) => <Row r={r} />)}</Sx> : null}
+      {ir.rows.length ? <Sx cls={ir.rows.some((r) => r.answer === false) ? "nop" : "okp"}><p class="pgh"><b>{ir.thing}</b><span>in each category</span></p>{ir.rows.map((r) => <Row r={r} busy={busy} />)}</Sx> : null}
       {s.apart ? <Sx cls="walked"><p class="pgh"><b>Why nothing is</b></p><St d={<D cls="sub done" />} cls="sb exr"><p class="xnote">{s.apart.why}</p></St></Sx> : null}
       {ir.example ? <Sx cls="walked"><p class="pgh"><b>For example</b><span>{ir.example.thing}</span></p>{ir.example.rows.map((r) => <Row r={r} />)}</Sx> : null}
+      <WhyRow again={ir.v === "open" && !!ir.by} {...(open ? { offer: "Check & explain", asks: "Claude checks it and explains" } : {})} />
       <GuideNote />
       <StageOffer />
       <ErrLines />
       <Sx cls="ptail" />
     </Scroll>
-    <Foot><Station name={nextName("Next set")} kind={nextKind()} act={() => next()} /></Foot>
+    <WaitStop />
+    <Foot><Station name={nextName("Next set")} kind={nextKind()} act={() => next()} wait={!!u.ctl} /></Foot>
   </>;
 }
 
