@@ -69,6 +69,8 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//], // the server's paths are the server's, also when opened in a tab
         cleanupOutdatedCaches: true,
         skipWaiting: true, // a new worker takes over at once: one that waits for every page to close never gets its turn on a phone
+        // The speech model's WebAssembly (src/pwa/phonon.ts, about 5 MB each) is fetched only by a device that switched the voice on, and then kept, so that it reads offline
+        runtimeCaching: [{ urlPattern: /\/assets\/phonon_tts[\w-]*\.wasm$/, handler: "CacheFirst", options: { cacheName: "phonon-wasm", expiration: { maxEntries: 4 } } }],
       },
       manifest: {
         id: "./",
