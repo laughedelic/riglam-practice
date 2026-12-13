@@ -13,6 +13,7 @@
 //   known   what that server learned of examples from earlier checks (./tutor.ts), when it answers from it (a Preview) and this device has the Magic Key
 //   shares  whether that server keeps the examples the tutor checked, when this device has the Magic Key (the one-time dialog and the switch in Settings)
 //   speak   natural voices for reading aloud, made by the app's own server (./speak.ts), when it says it has them and this device has the Magic Key
+//   deviceVoice voices made by a small speech model on this device (./phonon.ts), where the browser can run it
 //   reports flags sent to the app's own server (./reports.ts), when it takes them and this device has the Magic Key
 //   account optional sign-in with a passkey and a server copy of the documents (./account.ts), when the server has accounts on
 //   updates the service worker's new versions: checked in the background, started from the toast, the menu or Settings (./updates.ts)
@@ -31,6 +32,7 @@ import { createLocalDb } from "./local-db";
 import { createReports, withdrawLater } from "./reports";
 import { createKnown, createTutor, serverSays, type ServerSays } from "./tutor";
 import { createSpeaker } from "./speak";
+import { createDeviceSpeaker, deviceVoicePossible } from "./phonon";
 import { takeLinkKey, storedKey, storeKey, forgetKey, keyDeclined, declineKey, allowKey, takeKey, markKeyChanged, takeKeyChanged, KEY_CHANGED_TEXT } from "./unlock";
 
 const storage = createStorageWatch();
@@ -38,6 +40,7 @@ const db = createLocalDb({ name: storeName(), onUnavailable: storage.stuck, onAv
 const link = takeLinkKey(); // first of all: a key in the address leaves the address bar at once
 let locked = false; // the definitions are locked on this visit: the page offers to enter the key (platform.unlock)
 let keyProblem: string | null = null; // what went wrong with a key at the start, for the page to say once on its Magic Key page
+let deviceSpeaker: ReturnType<typeof createDeviceSpeaker> | null = null; // the voices on this device, once asked for
 let groupKey: string | null = null; // the Magic Key, once it is known to fit (or kept with the definitions): the proof for the tutor is made with it
 let serverAnswer: Promise<ServerSays> | null = null; // what the server says in /api/health: asked once, for the tutor, the grayed Explain button, Quorum and the flag reports
 const serverSaid = () => (serverAnswer ??= serverSays());
@@ -259,6 +262,8 @@ export const pwaPlatform: Platform = {
   shares: async () => !!(groupKey && (await serverSaid()).learns),
   // Only with the key, like the tutor, and only when the server says it has voices (a Google key is set there); without it the page reads with the device's own voice.
   speak: async () => (groupKey && (await serverSaid()).speak ? createSpeaker(groupKey) : null),
+  // No key and no server: the model comes from Hugging Face once and then reads on the device; made on first ask and then kept
+  deviceVoice: async () => (deviceVoicePossible() ? (deviceSpeaker ??= createDeviceSpeaker()) : null),
   // Only with the key, like the tutor, and only when the server says it takes reports: otherwise flags stay on the device.
   reports: async () => (groupKey && (await serverSaid()).reports ? createReports(groupKey) : null),
   withdrawReport: withdrawLater,
