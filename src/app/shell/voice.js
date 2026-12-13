@@ -134,6 +134,8 @@ function remoteVoice(){
   if(v.voiceId&&!v.voiceId.startsWith(SERVER)) return null;
   const id=v.voiceId.slice(SERVER.length), voice=(r.voices.find(x=>x.id===id)||r.voices[0]).id;
   return {key:voice,clip:(text,signal)=>r.clip(text,voice,{signal}),failed:why=>{
+    // the voice on this device is still downloading, or a clip was given up on: the device's own voice reads this one, and the next is asked again
+    if(r.local&&why&&(why.code==="loading"||why.code==="cancelled")) return;
     const until=why&&why.code==="rate_limited"&&why.resetsAt?Date.parse(why.resetsAt):NaN;
     v.remoteUntil=Date.now()+(why&&why.code==="rate_limited"?(until>Date.now()?Math.min(until-Date.now(),6*3600e3):3600e3):why&&why.code==="not_granted"?3600e3:3*60e3);
     v.remoteWhy=why&&why.code==="rate_limited"?"limit":why&&why.code==="not_granted"?"key":"away";
@@ -144,6 +146,7 @@ function remoteVoice(){
 export function remoteRests(){
   const v=state.voice;
   if(!v.remote||Date.now()>=v.remoteUntil) return "";
+  if(v.remote.local) return "The voice on this device could not read just now, so your device’s own voice reads. The app tries it again in a few minutes.";
   return v.remoteWhy==="limit"?"The natural voices have reached today’s limit, so your device’s voice reads until it starts again tomorrow."
     :v.remoteWhy==="key"?"The server did not accept this device’s Magic Key for the natural voices, so your device’s voice reads."
     :"The natural voices could not be reached just now, so your device’s voice reads. The app tries them again in a few minutes.";
@@ -987,10 +990,34 @@ export function setOn(on){
 export function setNatural(on){
   const v=state.voice;
   v.natural=on; try{ localStorage.setItem("rd-voice-natural",on?"1":"0"); }catch(e){}
-  v.remote=on?v.speaker:null; v.remoteUntil=0; v.remoteWhy="";
+  if(on&&v.local){ v.local=false; try{ localStorage.setItem("rd-voice-local","0"); }catch(e){} }
+  v.remote=on?v.speaker:v.local?v.onDevice:null; v.remoteUntil=0; v.remoteWhy="";
   if(on) armVoice();
   render();
 }
+// The Voice on this device switch of Experiments: a small speech model (English) is downloaded once and reads on the device; switching it on switches the natural voices off, and the other way round
+export function setLocal(on){
+  const v=state.voice;
+  v.local=on; try{ localStorage.setItem("rd-voice-local",on?"1":"0"); }catch(e){}
+  if(on&&v.natural){ v.natural=false; try{ localStorage.setItem("rd-voice-natural","0"); }catch(e){} }
+  v.remote=on?v.onDevice:v.natural?v.speaker:null; v.remoteUntil=0; v.remoteWhy="";
+  // a voice of the other kind that was chosen is not one of these: the first of the voices in use reads
+  if(v.voiceId.startsWith(SERVER)&&!(v.remote&&v.remote.voices.some(x=>serverId(x.id)===v.voiceId))) v.voiceId="";
+  if(on){ watchLocal(); armVoice(); }
+  render();
+}
+/** While the voice on this device is in use, its download is started and Settings shows how far it is. */
+export function watchLocal(){
+  const d=state.voice.onDevice;
+  if(!d) return;
+  if(!state.voice.localWatched&&d.onStatus){ state.voice.localWatched=true; d.onStatus(()=>{ if(state.voice.local) render(); }); }
+  if(d.prepare) d.prepare();
+}
+const LOCAL_NOTE="Read aloud with a small speech model that runs on this device (Phonon by Gradium, English only). It is downloaded once from Hugging Face, about 65 MB; after that it needs no connection, and what it reads is never sent anywhere.";
+/** Off, what the switch does; on, where the model stands (downloading, ready, or why it could not start). */
+export const localNote=()=>{ const d=state.voice.onDevice, s=state.voice.local&&d&&d.status?d.status():""; return s||LOCAL_NOTE; };
+export const localAvailable=()=>!!state.voice.onDevice;
+export const localOn=()=>state.voice.local;
 /** What the Natural voices switch does, and whether this device has the voices to switch (the server has them and the Magic Key is here). */
 export const naturalNote=()=>"Read aloud with natural voices made by Google, from the app\u2019s server: the words of each question are sent there to be made into speech. Needs the Magic Key. Your device\u2019s voice reads when they cannot.";
 export const naturalAvailable=()=>!!state.voice.speaker;
@@ -1018,6 +1045,7 @@ export const voicePending=()=>enabled()&&!!state.voice.pend&&!(state.voice.pend.
 export const serverId=id=>SERVER+id;
 export const BEST="best";
 /** The words about the natural voices on the Voice page, when the server has some. */
+export const LOCAL_VOICE_NOTE="The voice on this device is made by a small speech model, downloaded once and kept on the device; it reads without a connection. Until it is ready, or when it cannot read, your device’s own voice reads instead.";
 export const REMOTE_NOTE="The natural voices are made by Google\u2019s text-to-speech from the words of each question, which this app\u2019s server sends there and does not keep. When there is no connection, or the day\u2019s limit for them is used up, your device\u2019s voice reads instead.";
 /** The voices by accent, American and British first. */
 export function voiceGroups(list){
