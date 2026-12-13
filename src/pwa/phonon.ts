@@ -28,6 +28,39 @@ export const deviceVoicePossible = (): boolean => typeof Worker === "function" &
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError" || (e as { name?: string })?.name === "AbortError";
 const mb = (n: number) => Math.round(n / 1e6);
 
+// Hugging Face refuses a download whose request names a page on workers.dev as its referrer (it answers 404, without the CORS header, so the
+// browser says only "Failed to fetch"), and this app is served from workers.dev. The files are therefore fetched here without a referrer and put
+// in the cache that phonon-tts reads before it fetches anything itself (CACHE_NAME in its fetch.js, by the same URLs), so that it finds them all there.
+const PHONON_CACHE = "phonon-tts-v1";
+async function download(urls: string[], progress: (loaded: number, total: number) => void): Promise<void> {
+  const cache = await caches.open(PHONON_CACHE);
+  const missing: string[] = [];
+  for (const u of urls) if (!(await cache.match(u))) missing.push(u);
+  if (!missing.length) return;
+  const responses = await Promise.all(missing.map(async (u) => {
+    const res = await fetch(u, { referrerPolicy: "no-referrer", mode: "cors" });
+    if (!res.ok) throw new Error(`the download answered ${res.status}`);
+    return [u, res] as const;
+  }));
+  const sizes = responses.map(([, r]) => Number(r.headers.get("content-length")) || 0);
+  const total = sizes.reduce((a, b) => a + b, 0);
+  const got = responses.map(() => 0);
+  let told = 0;
+  await Promise.all(responses.map(async ([u, res], i) => {
+    // kept from a clone, streamed beside the read that counts the bytes, as phonon-tts does itself
+    const kept = cache.put(u, res.clone());
+    const reader = res.body!.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      got[i] += value.length;
+      const loaded = got.reduce((a, b) => a + b, 0);
+      if (total > 1e6 && loaded - told > 5e5) { told = loaded; progress(loaded, total); }
+    }
+    await kept;
+  }));
+}
+
 export function createDeviceSpeaker(): Speaker {
   let tts: Phonon | null = null;
   let loading: Promise<Phonon> | null = null;
@@ -42,39 +75,29 @@ export function createDeviceSpeaker(): Speaker {
     if (tts) return Promise.resolve(tts);
     if (loading) return loading;
     tell("Getting the voice ready… Your device’s own voice reads meanwhile.");
-    const got: Record<string, number> = {};
-    const sizes: Record<string, number> = {};
-    loading = import("phonon-tts").then(({ PhononTTS }) => PhononTTS.load({
-      lang: "en",
-      quant: "q8",
-      threads: "auto",
-      model: {
-        weights: { q8: MODEL + "model.q8.gguf" },
-        tokenizer: MODEL + "tokenizer.json",
-        config: MODEL + "config.json",
-        voices: Object.fromEntries(DEVICE_VOICES.map((v) => [v.id, VOICES + v.id + ".safetensors"])),
-        defaultVoice: DEVICE_VOICES[0].id,
-      },
-      onProgress(p) {
-        got[p.file] = p.loaded;
-        if (p.total) sizes[p.file] = p.total;
-        if (p.cached) return;
-        const total = Object.values(sizes).reduce((a, b) => a + b, 0);
-        const loaded = Object.values(got).reduce((a, b) => a + b, 0);
-        if (total > 1e6) tell(`Downloading the voice: ${mb(loaded)} of ${mb(total)} MB. Your device’s own voice reads meanwhile.`);
-      },
-    })).then((t) => {
-      tts = t;
-      tell("Ready: Phonon reads on this device, also offline.");
-      return t;
-    }, (e: unknown) => {
-      loading = null;
-      failedOnce = true;
-      tell(typeof navigator !== "undefined" && navigator.onLine === false
-        ? "Could not download the voice: no connection. It tries again when switched on next time."
-        : "Could not start the voice on this device: " + String((e as Error)?.message || e).slice(0, 120));
-      throw e;
-    });
+    const spec = {
+      weights: { q8: MODEL + "model.q8.gguf" },
+      tokenizer: MODEL + "tokenizer.json",
+      config: MODEL + "config.json",
+      voices: Object.fromEntries(DEVICE_VOICES.map((v) => [v.id, VOICES + v.id + ".safetensors"])),
+      defaultVoice: DEVICE_VOICES[0].id,
+    };
+    const files = [spec.weights.q8, spec.tokenizer, spec.config, ...Object.values(spec.voices)];
+    loading = download(files, (loaded, total) => tell(`Downloading the voice: ${mb(loaded)} of ${mb(total)} MB. Your device’s own voice reads meanwhile.`))
+      .then(() => import("phonon-tts"))
+      .then(({ PhononTTS }) => PhononTTS.load({ lang: "en", quant: "q8", threads: "auto", model: spec }))
+      .then((t) => {
+        tts = t;
+        tell("Ready: Phonon reads on this device, also offline.");
+        return t;
+      }, (e: unknown) => {
+        loading = null;
+        failedOnce = true;
+        tell(typeof navigator !== "undefined" && navigator.onLine === false
+          ? "Could not download the voice: no connection. It tries again when switched on next time."
+          : "Could not start the voice on this device: " + String((e as Error)?.message || e).slice(0, 120));
+        throw e;
+      });
     return loading;
   };
   return {
