@@ -4,14 +4,17 @@ name: Staging
 # Pushing the branch is what deploys it: Cloudflare Workers Builds builds `staging` as the Preview of that name (docs/DEPLOY.md), so this
 # workflow only does the git work and holds no Cloudflare credential.
 #
-# It runs the script of `main` whatever the event (`pull_request_target` and an explicit `ref`), and the pull requests' own branches are only
+# It runs the script of `main` whatever the event (`workflow_run` and an explicit `ref`), and the pull requests' own branches are only
 # merged by git, never checked out and run. Only the `checks` job runs code from them, with a read-only token and no secret.
-# The events are quick; the schedule is the net under them. A pull request stacked on a branch that does not have this file yet, or one that
-# conflicts with main, does not start a `pull_request` workflow; a push by a workflow's own token does not either.
+# Pull request events come through staging-trigger.yml: GitHub blocks `pull_request_target` in public repositories by default (since
+# 2 December 2026), and a `workflow_run` started by that workflow's completion runs this file from main with this file's permissions.
+# The events are quick; the schedule is the net under them. A pull request stacked on a branch that does not have the trigger file yet, or
+# one that conflicts with main, does not start a `pull_request` workflow; a push by a workflow's own token does not either.
 
 on:
-  pull_request_target:
-    types: [labeled, unlabeled, synchronize, reopened, closed, edited]
+  workflow_run:
+    workflows: [Staging trigger]
+    types: [completed]
   push:
     branches: [main]
   schedule:
