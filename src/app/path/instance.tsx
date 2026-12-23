@@ -123,7 +123,7 @@ function ResultStep() {
       {ir.rows.length ? <Sx cls={ir.rows.some((r) => r.answer === false) ? "nop" : "okp"}><p class="pgh"><b>{ir.thing}</b><span>in each category</span></p>{ir.rows.map((r) => <Row r={r} busy={busy} />)}</Sx> : null}
       {s.apart ? <Sx cls="walked"><p class="pgh"><b>Why nothing is</b></p><St d={<D cls="sub done" />} cls="sb exr"><p class="xnote">{s.apart.why}</p></St></Sx> : null}
       {ir.example ? <Sx cls="walked"><p class="pgh"><b>For example</b><span>{ir.example.thing}</span></p>{ir.example.rows.map((r) => <Row r={r} />)}</Sx> : null}
-      <WhyRow again={ir.v === "open" && !!ir.by} {...(open ? { offer: "Check & explain", asks: "Claude checks it and explains" } : {})} />
+      <WhyRow again={ir.v === "open"} {...(open ? { offer: "Check & explain", asks: "Claude checks it and explains" } : {})} />
       <GuideNote />
       <StageOffer />
       <ErrLines />

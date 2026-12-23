@@ -312,6 +312,7 @@ test("parseInstanceVerdict: Claude's line for each category, by its label in any
   ]);
   expect(parseInstanceVerdict("Red things: it is red => yes", ["red things", "round things"]), "a category without a verdict").toBeNull();
   expect(parseInstanceVerdict("", ["red things"])).toBeNull();
+  expect(parseInstanceVerdict("Red things: it is red => yes\nRed things: it is bright red => yes", ["red things", "round things"]), "a repeated category does not stand in for another").toBeNull();
 });
 
 test("applyInstanceVerdict: a thing the data does not know takes Claude's rows and verdict; rows the data settled stay; a settled answer is left alone", () => {
@@ -326,6 +327,10 @@ test("applyInstanceVerdict: a thing the data does not know takes Claude's rows a
   expect(applyInstanceVerdict(set, open, "Red things: it is red => yes\nRound things: it is long => no")).toMatchObject({ v: "bad", by: "claude" });
   const unsure = applyInstanceVerdict(set, open, "Red things: it may be green => unsure\nRound things: it is round => yes")!;
   expect(unsure).toMatchObject({ v: "open", by: "claude" });
+  // Explain again: Claude's new lines replace its earlier ones, so a yes it takes back does not stay
+  const again = applyInstanceVerdict(set, unsure, "Red things: its skin is red => yes\nRound things: it is long => no")!;
+  expect(again).toMatchObject({ v: "bad", by: "claude" });
+  expect(again.rows.find((r) => r.cat === "round")).toMatchObject({ answer: false, reason: "it is long" });
   expect(applyInstanceVerdict(set, open, "no verdicts here")).toBeNull();
   // "ball" leaves the color of a red ball open: Claude settles that row only; the data's "forms" stays as the data says it, whatever Claude wrote
   const formed = q(["red", "form"]), loose = gradeInstance(ix(), formed, { text: "ball" });
