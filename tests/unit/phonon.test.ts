@@ -96,3 +96,27 @@ test("a model that stopped is let go, and a later reading starts it again", asyn
   await until(() => s.status!().startsWith("Ready"));
   expect(load).toHaveBeenCalledTimes(2);
 });
+
+test("a hurried clip whose reading was cut off gives way to the next question", async () => {
+  const { s, made, end } = await ready();
+  const voice = s.voices[0].id, reading = new AbortController();
+  const old = s.clip("old", voice, { ahead: true });
+  s.hurry!("old", voice, reading.signal);
+  reading.abort();
+  const next = s.clip("next", voice, {});
+  await until(() => made.length === 2);
+  expect(made).toEqual(["old", "next"]);
+  end(); expect(await (await next).text()).toBe("next");
+  await until(() => made.length === 3); end(); expect(await (await old).text()).toBe("old");
+});
+
+test("switched off, nothing more is made, and it reads again when asked", async () => {
+  const { s, made, end } = await ready();
+  const a = s.clip("a", "", { ahead: true }), b = s.clip("b", "", { ahead: true });
+  s.rest!();
+  await expect(a).rejects.toMatchObject({ code: "cancelled" });
+  await expect(b).rejects.toMatchObject({ code: "cancelled" });
+  expect(made).toEqual(["a"]);
+  const c = s.clip("c", "", {});
+  await until(() => made.length === 2); end(); expect(await (await c).text()).toBe("c");
+});

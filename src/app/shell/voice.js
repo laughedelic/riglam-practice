@@ -133,7 +133,7 @@ function remoteVoice(){
   if(!r||!r.voices.length||Date.now()<v.remoteUntil) return null;
   if(v.voiceId&&!v.voiceId.startsWith(SERVER)) return null;
   const id=v.voiceId.slice(SERVER.length), voice=(r.voices.find(x=>x.id===id)||r.voices[0]).id;
-  return {key:voice,clip:(text,signal,ahead)=>r.clip(text,voice,{signal,ahead}),hurry:text=>{ if(r.hurry) r.hurry(text,voice); },failed:why=>{
+  return {key:voice,clip:(text,signal,ahead)=>r.clip(text,voice,{signal,ahead}),hurry:(text,signal)=>{ if(r.hurry) r.hurry(text,voice,signal); },failed:why=>{
     if(v.remote!==r) return;      // told late, after a switch to other voices: it says nothing about those
     // the voice on this device is still downloading, or a clip was given up on: the device's own voice reads this one, and the next is asked again
     if(r.local&&why&&(why.code==="loading"||why.code==="cancelled")) return;
@@ -999,6 +999,7 @@ export function setNatural(on){
   v.natural=on; try{ localStorage.setItem("rd-voice-natural",on?"1":"0"); }catch(e){}
   if(on&&v.local){ v.local=false; try{ localStorage.setItem("rd-voice-local","0"); }catch(e){} }
   v.remote=on?v.speaker:v.local?v.onDevice:null; v.remoteUntil=0; v.remoteWhy="";
+  if(!v.local&&v.onDevice&&v.onDevice.rest) v.onDevice.rest();
   dropGoneVoice();
   if(on) armVoice();
   render();
@@ -1009,6 +1010,7 @@ export function setLocal(on){
   v.local=on; try{ localStorage.setItem("rd-voice-local",on?"1":"0"); }catch(e){}
   if(on&&v.natural){ v.natural=false; try{ localStorage.setItem("rd-voice-natural","0"); }catch(e){} }
   v.remote=on?v.onDevice:v.natural?v.speaker:null; v.remoteUntil=0; v.remoteWhy="";
+  if(!v.local&&v.onDevice&&v.onDevice.rest) v.onDevice.rest();
   dropGoneVoice();
   if(on){ watchLocal(); armVoice(); }
   render();

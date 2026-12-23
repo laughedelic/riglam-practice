@@ -80,7 +80,7 @@ async function download(urls: string[], progress: (loaded: number, total: number
 }
 
 /** A reading asked for. `ahead`: for a question that is not on screen yet, so it gives way to one that is (phonon-tts makes one at a time, in the order asked). */
-interface Job { text: string; voice: string; ahead: boolean; signal?: AbortSignal; resolve(b: Blob): void; reject(e: unknown): void }
+interface Job { text: string; voice: string; ahead: boolean; dropped?: boolean; signal?: AbortSignal; resolve(b: Blob): void; reject(e: unknown): void }
 
 export function createDeviceSpeaker(): Speaker {
   let tts: Phonon | null = null;
@@ -143,7 +143,7 @@ export function createDeviceSpeaker(): Speaker {
       if (!blob.size) throw tutorError("unavailable", "the clip is empty");
       job.resolve(blob);
     }).catch((e: unknown) => {
-      if (job.signal?.aborted) job.reject(tutorError("cancelled", "cancelled"));
+      if (job.signal?.aborted || job.dropped) job.reject(tutorError("cancelled", "cancelled"));
       else if (mine.ctl.signal.aborted) jobs.unshift(job);
       else if (typeof (e as { code?: unknown })?.code === "string") job.reject(e);
       else { const why = tutorError("unavailable", String((e as Error)?.message || e)); job.reject(why); broke(why); }
@@ -178,9 +178,17 @@ export function createDeviceSpeaker(): Speaker {
         pump();
       });
     },
-    hurry(text, voice) {
+    hurry(text, voice, signal) {
       const job = [...(now ? [now.job] : []), ...jobs].find((j) => j.text === text && j.voice === voice);
-      if (job) { job.ahead = false; pump(); }
+      if (!job || signal?.aborted) return;
+      job.ahead = false;
+      // the reading that waited for it was cut off: it gives way again to the next one
+      signal?.addEventListener("abort", () => { job.ahead = true; pump(); }, { once: true });
+      pump();
+    },
+    rest() {
+      for (const j of [...jobs]) drop(j);
+      if (now) { now.job.dropped = true; now.ctl.abort(); }
     },
   };
 }
