@@ -41,7 +41,7 @@ export function StoredExplain({ doc, k }: { doc: AnswerDoc; k: string }) {
   return <>
     <button type="button" class={"wrow" + (open ? " open" : "")} aria-expanded={open ? "true" : "false"} onClick={() => toggleOpen(key)}><D cls="sub tut" />
       <span class="ct"><b>Explanation</b><span>by Claude</span></span><span class="arr"><Icon n="chev" /></span></button>
-    {open ? <div class="wtext"><div class="tsay"><TutorText text={doc.explain} ctx={(doc as { mode?: string }).mode === "instance" ? undefined : noteContext(doc)} /></div></div> : null}
+    {open ? <div class="wtext"><div class="tsay">{(doc as { mode?: string }).mode === "instance" ? <TutorText text={doc.explain} plain /> : <TutorText text={doc.explain} ctx={noteContext(doc)} />}</div></div> : null}
   </>;
 }
 /** The whole of a stored answer: the relation, the cases, the explanation. */

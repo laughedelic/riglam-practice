@@ -193,7 +193,7 @@ function FlagRow({ f }: { f: FlagDoc }) {
     <St d={<span class={"pmk flag " + f.state}><Icon n="flag" /></span>} cls={"trow can" + (open ? " open" : "")}><button type="button" class="trb" aria-expanded={open ? "true" : "false"} onClick={() => toggleOpen(k)}>
       <span class="ex2">{flagStateText(f.state, state.reports ? isSent(f) : undefined, f.review && f.review.state) + " · " + dayOf(f.at)}</span><b>{pair}</b><span class="rs">{what}</span><span class="arr"><Icon n="chev" /></span></button></St>
     {open ? <div class="pfold">
-      <St d={<D cls="sub tut" />} cls="sb psaid"><span class="lab">{what}</span>{f.asked ? <p class="pq">{f.asked}</p> : null}<div class="tsay"><TutorText text={f.shown || ""} ctx={ctx} /></div>
+      <St d={<D cls="sub tut" />} cls="sb psaid"><span class="lab">{what}</span>{f.asked ? <p class="pq">{f.asked}</p> : null}<div class="tsay"><TutorText text={f.shown || ""} ctx={ctx} plain={inst} /></div>
         {f.note ? <p class="xnote"><b>Your note: </b>{f.note}</p> : null}{f.suggest ? <p class="xnote"><b>It should be: </b>{f.suggest}</p> : null}
         <Reply f={f} /><FlagEditor where={where} /></St>
       {inst ? <StoredInstance doc={doc as any} k={k} /> : doc ? <StoredAnswer doc={doc} k={k} /> : <St d={<span />} cls="pnote2"><p class="xnote">The answer this flag was made on is not saved on this device.</p></St>}
