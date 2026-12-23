@@ -672,3 +672,32 @@ test("challenges are an experiment: off in the real app, with no stop on the roa
   await openMenu(page);
   await expect(stop(page)).toHaveAccessibleName("Challenge, 1 open");
 });
+
+test("a challenge that comes while Settings stands over their page is not seen until the page is back", async ({ page }) => {
+  await open(page, { version: "c1", doc: set(DOC) });
+  await openMenu(page);
+  await stop(page).click();
+  await expect(titles(page)).toHaveText(["Colors and shapes"]);
+  const seen = () => page.evaluate((id) => window.__t.challenge.view(id).rec.seen, NEXT.id);
+  await page.evaluate(() => window.__t.toggleOpts(true));
+  await expect(title(page)).toHaveText("Settings");
+  await page.evaluate((raw) => window.__t.challenge.set(raw), set(DOC, NEXT));
+  expect(await seen()).toBe(false);
+  await page.evaluate(() => window.__t.toggleOpts(false));
+  await expect(titles(page)).toHaveText(["Colors and shapes", "Sounds"]);
+  await expect.poll(seen).toBe(true);
+});
+
+test("a window with an older set keeps the records of the challenges only another window has", async ({ page }) => {
+  await open(page, { version: "c1", doc: set(DOC) });
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("rd-challenge") || "{}"));
+  // another window has a newer set, and answered the challenge this one does not have
+  await page.evaluate((id) => localStorage.setItem("rd-challenge", JSON.stringify({ ...JSON.parse(localStorage.getItem("rd-challenge") || "{}"), [id]: { seen: true, marks: { 0: "ok" } } })), NEXT.id);
+  await page.evaluate(() => window.__t.challenge.ask(window.__t.challenge.all[0].doc.id, 1));
+  await answerRight(page);
+  await expect.poll(async () => (await stored())[DOC.id]).toEqual({ seen: true, marks: { 1: "ok" } });
+  expect((await stored())[NEXT.id]).toEqual({ seen: true, marks: { 0: "ok" } });
+  // a set that no longer has it takes its record away
+  await page.evaluate((raw) => window.__t.challenge.set(raw), set(DOC, EARLY));
+  await expect.poll(async () => Object.keys(await stored()).sort()).toEqual([DOC.id, EARLY.id].sort());
+});
