@@ -67,12 +67,14 @@ function options(): ChallengeOptions {
 /** What the lines were made from: when any of it is another, they are made again. */
 const madeFrom = (): unknown[] => [state.DATA, state.EX, state.negBrackets];
 
-/** The records kept on this device for these challenges (a fresh one for a challenge it has none of). */
-function kept(docs: Challenge[]): Record<string, ChallengeRecord> {
+/** What this device has stored of the challenges, by their ids, as it stands. */
+function stored(): object {
   let raw: unknown = null;
   try { raw = JSON.parse(localStorage.getItem(KEY) || "null"); } catch { /* none kept */ }
-  return normRecords(raw, docs);
+  return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
 }
+/** The records kept on this device for these challenges (a fresh one for a challenge it has none of). */
+const kept = (docs: Challenge[]): Record<string, ChallengeRecord> => normRecords(stored(), docs);
 /** Whether the platform says that the server has no challenges now: an empty set. */
 const noneNow = (raw: unknown): boolean => !!raw && typeof raw === "object" && Array.isArray((raw as { challenges?: unknown }).challenges) && !(raw as { challenges: unknown[] }).challenges.length;
 /** Takes in what another window of the app kept of the challenges here (`mergedRecord`). */
@@ -81,14 +83,15 @@ function takeKept(): void {
   for (const c of state.chals) c.rec = mergedRecord(st[c.doc.id], c.rec);
 }
 /**
- * Keeps the records of all the challenges (those of challenges no longer there go), with `change` made to the challenge it names. What is stored is read
- * first, so that a change another window of the app kept meanwhile is not written over (both windows write the same key).
+ * Keeps the records of all the challenges, with `change` made to the challenge it names. What is stored is read first, so that a change another window
+ * of the app kept meanwhile is not written over (both windows write the same key). Records of challenges this window does not have stay, since another
+ * window may have a newer set, but for `prune`: the set was just taken from the platform, and those of challenges no longer in it go.
  */
-function keep(change?: { c: ChallengeNow; to: (r: ChallengeRecord) => ChallengeRecord }): void {
+function keep(change?: { c: ChallengeNow; to: (r: ChallengeRecord) => ChallengeRecord }, prune = false): void {
   takeKept();
   if (change && state.chals.includes(change.c)) change.c.rec = change.to(change.c.rec);
-  const rs = Object.fromEntries(state.chals.map((c) => [c.doc.id, c.rec]));
-  try { localStorage.setItem(KEY, JSON.stringify(storedRecords(rs))); } catch { /* not kept: the next visit starts them again */ }
+  const rs = Object.fromEntries(state.chals.map((c) => [c.doc.id, c.rec])), others = prune ? {} : stored();
+  try { localStorage.setItem(KEY, JSON.stringify({ ...others, ...storedRecords(rs) })); } catch { /* not kept: the next visit starts them again */ }
 }
 /** Another window of the app kept the challenges' records: this one takes them in, so that its stop and page say the same. */
 export function challengeKeptElsewhere(key: string | null): void {
@@ -195,7 +198,7 @@ export function setChallenges(raw: unknown): void {
   if (!docs.length) {
     const front = challengePageOn();
     if (was.length) { state.chals = []; state.chalPage = false; state.chalOpen = null; state.chalOut = []; state.chalFall = null; }
-    if (noneNow(raw)) keep();
+    if (noneNow(raw)) keep(undefined, true);
     if (!was.length) return;
     if (front) toRoad(); else if (state.mode !== "loading") render();
     return;
@@ -211,9 +214,7 @@ export function setChallenges(raw: unknown): void {
   if (!byId(state.chalOpen)) state.chalOpen = null;
   if (!byId(state.chalFall)) state.chalFall = null;
   state.chalOut = state.chalOut.filter((id) => byId(id));
-  // one that comes while their page is in front is seen there, as when the page opens (`showChallenge`)
-  if (challengePageOn()) for (const c of state.chals) if (!c.rec.seen) c.rec = { ...c.rec, seen: true };
-  keep();
+  keep(undefined, true);
   if (state.mode !== "loading") render();
 }
 /** Reads the challenges the platform holds, at the start, after a Magic Key was taken in place, and whenever the platform says they changed. */
@@ -278,6 +279,12 @@ function backToHeld(): boolean {
   return true;
 }
 
+/** Their page is on screen: all the challenges on it are seen. The page says so whenever it is drawn, so one that came while Settings stood over it is seen once the page is back. */
+export function sawChallenges(): void {
+  if (state.chals.every((c) => c.rec.seen)) return;
+  for (const c of state.chals) if (!c.rec.seen) c.rec = { ...c.rec, seen: true };
+  keep();
+}
 /**
  * Their page in front, which counts as having seen them all. How it was opened:
  * - `road`, from the roadmap: the done ones are behind the top again, and the open one is the one whose question waits in its exercise, else the latest
@@ -305,7 +312,7 @@ export function showChallenge(how: "road" | "mark" | "end" = "road", c: Challeng
     }
     if (how === "end") state.fromRoad = true;
   }
-  if (state.chals.some((x) => !x.rec.seen)) { for (const x of state.chals) if (!x.rec.seen) x.rec = { ...x.rec, seen: true }; keep(); }
+  sawChallenges();
   render(); top0(); revealOpen(false);
   return true;
 }

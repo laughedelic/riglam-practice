@@ -16,7 +16,7 @@ import { useContext, useEffect } from "preact/hooks";
 import { state } from "../state.js";
 import { render } from "../shell/render.js";
 import { moves } from "../shell/motion.js";
-import { CHALLENGE_NAME, challengeHeld, challengeShown, challengeStation, challengeStop, challengeTimeline, challengeWaits, endFall, foldFall, openChallenge, openItem, revealOpen, showChallenge } from "../practice/challenge.ts";
+import { CHALLENGE_NAME, challengeHeld, challengeShown, challengeStation, challengeStop, challengeTimeline, challengeWaits, endFall, foldFall, openChallenge, openItem, revealOpen, sawChallenges, showChallenge } from "../practice/challenge.ts";
 import type { ChallengeView } from "../practice/challenge.ts";
 import { exName } from "../shell/exercises.js";
 import { dayText } from "../../domain/challenge.ts";
@@ -151,6 +151,7 @@ function useFall(id: string | null) {
 export function ChallengePage() {
   const t = challengeTimeline(), fall = state.chalFall;
   useFall(fall);
+  useEffect(sawChallenges);       // also one that comes while the page is in front
   if (!t.shown.length && !t.hidden) return null;
   const st = challengeStation();
   return <>

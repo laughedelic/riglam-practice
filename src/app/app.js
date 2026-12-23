@@ -19,7 +19,7 @@ import { CHALLENGE_ON, challengeKeptElsewhere, challengePageOn, challengePast, c
 import { watchProgress } from "./practice/progress.ts";
 import { signature } from "../ui/account";
 import { setDefLang } from "./shell/session.js";
-import { openKey } from "./shell/options.js";
+import { openKey, toggleOpts } from "./shell/options.js";
 import { render } from "./shell/render.js";
 import { startFirst } from "./shell/tabs.js";
 import { setStages } from "./shell/stages.js";
@@ -184,6 +184,8 @@ if(typeof window.__riglamTest==="function") window.__riglamTest({get cur(){retur
   get answers(){return state.answers},
   // the storage the app was started with: a spec takes it away (null) to stand for a device that has none
   get db(){return state.db},set db(v){state.db=v},
+  // Settings over whatever page is in front, and closed again (shell/options.js)
+  toggleOpts,
   // the challenges (practice/challenge.ts): what the page has of them, a way to give them without a server, their page, its timeline and their questions
   challenge:{get all(){return state.chals},get open(){return state.chalOpen},get fall(){return state.chalFall},view:challengeView,timeline:challengeTimeline,stop:challengeStop,set:setChallenges,show:showChallenge,
     unfold:openChallenge,ask:openItem,past:challengePast,shown:challengeShown,page:challengePageOn}});
