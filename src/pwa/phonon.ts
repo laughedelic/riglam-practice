@@ -74,6 +74,7 @@ export function createDeviceSpeaker(): Speaker {
   const load = (): Promise<Phonon> => {
     if (tts) return Promise.resolve(tts);
     if (loading) return loading;
+    failedOnce = false; // a new try: until it fails too, the voice is loading and not unavailable
     tell("Getting the voice ready… Your device’s own voice reads meanwhile.");
     const spec = {
       weights: { q8: MODEL + "model.q8.gguf" },
@@ -115,6 +116,8 @@ export function createDeviceSpeaker(): Speaker {
       const id = DEVICE_VOICES.some((v) => v.id === voice) ? voice : DEVICE_VOICES[0].id;
       try {
         const blob = await tts.synthWav(text, { voice: id, signal: options.signal });
+        // phonon-tts ends a cancelled reading without an error, with the part it had made
+        if (options.signal?.aborted) throw tutorError("cancelled", "cancelled");
         if (!blob.size) throw tutorError("unavailable", "the clip is empty");
         return blob;
       } catch (e) {

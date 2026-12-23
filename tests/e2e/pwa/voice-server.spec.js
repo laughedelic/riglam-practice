@@ -259,12 +259,17 @@ test("the voice on this device is an experiment of its own: switching it on swit
   await expect(voiceSelect(page).locator("optgroup").first()).toHaveAttribute("label", "Speech model on this device");
   await expect(voiceSelect(page).locator("option", { hasText: "Easton" })).toHaveCount(1);
   await expect(voiceSelect(page).locator("option", { hasText: "Charon" })).toHaveCount(0);
-  await sheet(page).getByRole("button", { name: "Try", exact: true }).click();
+  await voiceSelect(page).selectOption("server:bXwrkHhURL1VFJdG");   // Hadley; choosing // reads the sample
   await expect.poll(async () => (await said(page)).length).toBe(1);   // the model is not there: the device's voice read the sample
+  expect(await page.evaluate(() => localStorage.getItem("rd-voice-name"))).toMatch(/^server:/);
   expect(google.calls).toHaveLength(0);
   await page.keyboard.press("Escape");
   await openSettings(page);
   await natural.click();   // and the other way round
   await expect(natural).toHaveAttribute("aria-checked", "true");
   await expect(local).toHaveAttribute("aria-checked", "false");
+  expect(await page.evaluate(() => localStorage.getItem("rd-voice-name"))).toBe("");   // that voice is not one of these: the default again
+  await goTo(page, "Pervasions");
+  await openReadPage(page);
+  await expect(voiceSelect(page)).toHaveValue("server:charon");
 });

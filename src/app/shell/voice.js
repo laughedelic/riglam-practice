@@ -134,6 +134,7 @@ function remoteVoice(){
   if(v.voiceId&&!v.voiceId.startsWith(SERVER)) return null;
   const id=v.voiceId.slice(SERVER.length), voice=(r.voices.find(x=>x.id===id)||r.voices[0]).id;
   return {key:voice,clip:(text,signal)=>r.clip(text,voice,{signal}),failed:why=>{
+    if(v.remote!==r) return;      // told late, after a switch to other voices: it says nothing about those
     // the voice on this device is still downloading, or a clip was given up on: the device's own voice reads this one, and the next is asked again
     if(r.local&&why&&(why.code==="loading"||why.code==="cancelled")) return;
     const until=why&&why.code==="rate_limited"&&why.resetsAt?Date.parse(why.resetsAt):NaN;
@@ -986,12 +987,19 @@ export function setOn(on){
   if(!on){ quiet(); dropPend(); dropChip(); letGo("moved"); v.key=""; v.muted=false; v.paused=false; }
   render();
 }
+// After a switch of voices, one that was chosen among the others is not offered any more: the choice goes back to the default, here and on the device
+function dropGoneVoice(){
+  const v=state.voice;
+  if(!v.voiceId.startsWith(SERVER)||v.remote&&v.remote.voices.some(x=>serverId(x.id)===v.voiceId)) return;
+  v.voiceId=""; try{ localStorage.setItem(KEYS.voiceId,""); }catch(e){}
+}
 // The Natural voices switch of Experiments: the server's voices read where there are some for this device and the switch is on; the choice is kept on the device, whatever the default of the build was
 export function setNatural(on){
   const v=state.voice;
   v.natural=on; try{ localStorage.setItem("rd-voice-natural",on?"1":"0"); }catch(e){}
   if(on&&v.local){ v.local=false; try{ localStorage.setItem("rd-voice-local","0"); }catch(e){} }
   v.remote=on?v.speaker:v.local?v.onDevice:null; v.remoteUntil=0; v.remoteWhy="";
+  dropGoneVoice();
   if(on) armVoice();
   render();
 }
@@ -1001,8 +1009,7 @@ export function setLocal(on){
   v.local=on; try{ localStorage.setItem("rd-voice-local",on?"1":"0"); }catch(e){}
   if(on&&v.natural){ v.natural=false; try{ localStorage.setItem("rd-voice-natural","0"); }catch(e){} }
   v.remote=on?v.onDevice:v.natural?v.speaker:null; v.remoteUntil=0; v.remoteWhy="";
-  // a voice of the other kind that was chosen is not one of these: the first of the voices in use reads
-  if(v.voiceId.startsWith(SERVER)&&!(v.remote&&v.remote.voices.some(x=>serverId(x.id)===v.voiceId))) v.voiceId="";
+  dropGoneVoice();
   if(on){ watchLocal(); armVoice(); }
   render();
 }
