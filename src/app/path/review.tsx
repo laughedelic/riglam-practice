@@ -188,12 +188,13 @@ function FlagRow({ f }: { f: FlagDoc }) {
   const editing = editingAt(where) || editingAt("rr:" + f.id), k = "g:" + f.id, open = isOpen(k) || editing;
   const inst = !!doc && (doc as any).mode === "instance";     // Find an instance: a set of categories, no pair
   const pair = f.pair ? f.pair.a + " · " + f.pair.b : inst ? ((doc as any).labels || []).join(" · ") : doc ? doc.a + " · " + doc.b : "A flag";
+  // no pair to read it against (Find an instance, or a flag whose answer is not here): its words as written
   const ctx = inst ? undefined : doc ? noteContext(doc) : f.pair ? { p: f.pair, accepted: () => false } : undefined;
   return <>
     <St d={<span class={"pmk flag " + f.state}><Icon n="flag" /></span>} cls={"trow can" + (open ? " open" : "")}><button type="button" class="trb" aria-expanded={open ? "true" : "false"} onClick={() => toggleOpen(k)}>
       <span class="ex2">{flagStateText(f.state, state.reports ? isSent(f) : undefined, f.review && f.review.state) + " · " + dayOf(f.at)}</span><b>{pair}</b><span class="rs">{what}</span><span class="arr"><Icon n="chev" /></span></button></St>
     {open ? <div class="pfold">
-      <St d={<D cls="sub tut" />} cls="sb psaid"><span class="lab">{what}</span>{f.asked ? <p class="pq">{f.asked}</p> : null}<div class="tsay"><TutorText text={f.shown || ""} ctx={ctx} plain={inst} /></div>
+      <St d={<D cls="sub tut" />} cls="sb psaid"><span class="lab">{what}</span>{f.asked ? <p class="pq">{f.asked}</p> : null}<div class="tsay"><TutorText text={f.shown || ""} ctx={ctx} plain={!ctx} /></div>
         {f.note ? <p class="xnote"><b>Your note: </b>{f.note}</p> : null}{f.suggest ? <p class="xnote"><b>It should be: </b>{f.suggest}</p> : null}
         <Reply f={f} /><FlagEditor where={where} /></St>
       {inst ? <StoredInstance doc={doc as any} k={k} /> : doc ? <StoredAnswer doc={doc} k={k} /> : <St d={<span />} cls="pnote2"><p class="xnote">The answer this flag was made on is not saved on this device.</p></St>}
