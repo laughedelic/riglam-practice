@@ -45,10 +45,10 @@ export function startApp(platform){
   // The natural voices of the server are on trial too (Experiments): the same default
   let nat=null; try{ nat=localStorage.getItem("rd-voice-natural"); }catch(e){}
   state.voice.natural=voiceOn(nat,!!platform.preview);
+  try{ state.voice.hush=localStorage.getItem("rd-voice-hush")==="1"; }catch(e){}
   // The voice on this device (a speech model it downloads once) is off until switched on, and then the natural voices are off
   try{ state.voice.local=localStorage.getItem("rd-voice-local")==="1"; }catch(e){}
   if(state.voice.local) state.voice.natural=false;
-  try{ state.voice.hush=localStorage.getItem("rd-voice-hush")==="1"; }catch(e){}
   state.preview=!!platform.preview;
   startPath();
   startPerExercise();                // Blitz, the tutor and voice as the exercise on screen has them
