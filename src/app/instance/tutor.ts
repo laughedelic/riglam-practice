@@ -69,7 +69,7 @@ export async function askInstance(text: string | null, kind?: string, byItself?:
     } else r = await state.tutor!({ kind: kind === "explain" ? "explain" : "chat", cats: instanceCats(q), turns }, { signal: ctl.signal, onText });
     slot.content = r.text + (r.truncated ? "\n(Cut short.)" : ""); delete slot.pending;
     if (kind === "explain") {
-      if (U.doc) U.doc.explain = String(r.text || "").slice(0, 3000);
+      if (U.doc) { U.doc.explain = String(r.text || "").slice(0, 3000); U.doc.updatedAt = new Date().toISOString(); }
       applyCheck(U, q, r.text);
       persist(U, U.doc && U.doc.by ? "The verification" : "Your answer");
     }
