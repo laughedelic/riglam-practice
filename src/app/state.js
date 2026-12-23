@@ -71,6 +71,8 @@ export const state = {
   given: null,      // a question that is given, not drawn, on screen in its exercise or set aside (practice/given.ts)
   givenSprint: false, // Sprint (`blitz`) is as the giver of the question on screen says, not as its exercise's own switch (practice/given.ts)
   daily: null,      // a session of daily practice under way: its plan, how each step went and where it stands (practice/daily.ts)
+  chalOn: false,    // the Challenges switch of Experiments (`rd-challenge-on`): off in the real app, on in a Preview (app.js sets it); off, `chals` stays empty
+  chalLoad: null,   // reads the challenges the platform holds again, where it has any to give (practice/challenge.ts)
   chals: [],        // the challenges that everyone gets, by their day, each with this device's record of it and which of its questions is on screen or set aside (practice/challenge.ts)
   chalPage: false,  // the challenges' page stands in for Review (path/challenge.tsx); closed by any setTab
   chalOpen: null,   // the id of the challenge open on their page, or null: the latest that waits

@@ -15,7 +15,7 @@ import { startStops } from "./practice/stops.ts";
 import { closeGiven, givenAside, givenLine, givenNow, givenShown, openGiven, resumeGiven } from "./practice/given.ts";
 import { givenQuestion } from "../domain/given.ts";
 import { dailyEnded, dailyOptions, dailyShown, dailyToday, leaveDaily, moreDaily, startDaily } from "./practice/daily.ts";
-import { challengeKeptElsewhere, challengePageOn, challengePast, challengeShown, challengeStop, challengeTimeline, challengeView, loadChallenge, openChallenge, openItem, setChallenges, showChallenge } from "./practice/challenge.ts";
+import { CHALLENGE_ON, challengeKeptElsewhere, challengePageOn, challengePast, challengeShown, challengeStop, challengeTimeline, challengeView, loadChallenge, openChallenge, openItem, setChallenges, showChallenge } from "./practice/challenge.ts";
 import { watchProgress } from "./practice/progress.ts";
 import { signature } from "../ui/account";
 import { setDefLang } from "./shell/session.js";
@@ -46,6 +46,9 @@ export function startApp(platform){
   // The natural voices of the server are on trial too (Experiments): the same default
   let nat=null; try{ nat=localStorage.getItem("rd-voice-natural"); }catch(e){}
   state.voice.natural=voiceOn(nat,!!platform.preview);
+  // and the challenges that everyone gets
+  let chal=null; try{ chal=localStorage.getItem(CHALLENGE_ON); }catch(e){}
+  state.chalOn=voiceOn(chal,!!platform.preview);
   try{ state.voice.hush=localStorage.getItem("rd-voice-hush")==="1"; }catch(e){}
   state.preview=!!platform.preview;
   startPath();
