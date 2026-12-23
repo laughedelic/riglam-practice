@@ -146,7 +146,7 @@ test("Reset progression on the Progression page asks first, then starts at stage
   await expect(page.locator("#path .chs .crow")).toHaveCount(5);
   expect(await cats(page)).not.toContain("form");
   const doc = await page.evaluate(async () => { const s = await (await window.__riglam.platform.db()).collection("progress").doc("learner").get(); return s.exists ? s.data() : null; });
-  expect(doc, "with the mark of the numbering its stages are in (src/domain/stages.ts, LADDER)").toMatchObject({ stages: [0], ladder: 2, negation: "off", terms: { n: 0, terms: {} }, run: { up: 0, down: 0 }, exercises: {} });
+  expect(doc, "with the mark of the numbering its stages are in (src/domain/stages.ts, LADDER)").toMatchObject({ stages: [0], ladder: 2, ladderStages: [0], negation: "off", terms: { n: 0, terms: {} }, run: { up: 0, down: 0 }, exercises: {} });
   expect(await page.evaluate(() => [localStorage.getItem("rd-stage-run"), localStorage.getItem("rd-ex-runs"), localStorage.getItem("rd-guided")]), "the runs towards the stage offers start again, and every exercise's guidance starts at Detailed").toEqual(['{"up":0,"down":0}', "{}", "{}"]);
 });
 

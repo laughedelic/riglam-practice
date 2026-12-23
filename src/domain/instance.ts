@@ -11,7 +11,7 @@
 import type { Cat, DrillData, Item } from "../ai-shared/data";
 import { matchExamples } from "../ai-shared/examples";
 import type { Example, ExampleIndex } from "../ai-shared/examples";
-import { leavesOpen, matchFor } from "../ai-shared/lookup";
+import { aboutOneThing, leavesOpen, matchFor } from "../ai-shared/lookup";
 import type { DataIndex } from "../ai-shared/lookup";
 import { catChain, excludes, rung, termPhrase } from "./ladder";
 import { itemRows as placeItemRows } from "./place";
@@ -93,10 +93,14 @@ function apartWhy(ix: DataIndex, a: string, b: string, apart = false, on?: Stage
   return null;
 }
 
-/** Whether the practice item is in every one of the categories, each of them a category the list can tell for it (`inUniverse`, pair by pair). */
+/**
+ * Whether the practice item is in every one of the categories, each of them a category the list can tell for it (`inUniverse`, pair by pair). A thing of a case
+ * ("the acorn which is a cause of this oak tree") goes with the whole set where one of its categories is about that case, also with a category asked beside it (trees).
+ */
 export function inAll(ix: DataIndex, it: Item, cats: readonly string[]): boolean {
   if (it.ne || !cats.every((c) => it.c.includes(c))) return false;
-  return cats.every((a, i) => cats.slice(i).every((b) => inUniverse(ix, it, a, b)));
+  const cased = cats.some((c) => !!ix.CAT[c]?.listed);
+  return cats.every((a, i) => cats.slice(i).every((b) => inUniverse(ix, it, a, b, cased)));
 }
 
 /** The key of a set of categories, the same in any order. */
@@ -444,16 +448,17 @@ export function parseInstanceVerdict(text: string | null | undefined, labels: re
 /**
  * The result once Claude has judged an answer the data left open: the rows the data settled stay as they are; the others, also those an earlier check of Claude's
  * settled, take Claude's (new) verdict and reason (`by` "claude"). The verdict is wrong when a row says no, right when every row says yes, and open while Claude leaves one unsure. Null when there is nothing to settle
- * (the result is not open) or Claude's lines cannot be read for every category.
+ * (the result is not open) or Claude's lines cannot be read for every category. With the term data (`ix`), a row of a category about one thing (`listed`: "causes of this clay pot")
+ * stays open whatever the line says: such a category holds only what the sources state (src/ai-shared/lookup.ts, standing), and what they state the data has settled already.
  */
-export function applyInstanceVerdict(q: Pick<InstanceQuestion, "cats" | "labels">, ir: InstanceResult, text: string | null | undefined): InstanceResult | null {
+export function applyInstanceVerdict(q: Pick<InstanceQuestion, "cats" | "labels">, ir: InstanceResult, text: string | null | undefined, ix?: DataIndex): InstanceResult | null {
   if (ir.v !== "open") return null;
   const said = parseInstanceVerdict(text, q.labels);
   if (!said) return null;
   const rows: InstanceRow[] = q.cats.map((cat, i) => {
     const had = ir.rows.find((r) => r.cat === cat);
     if (had && had.answer !== null && !had.by) return had;
-    return { cat, label: q.labels[i] ?? cat, answer: said[i].answer, reason: said[i].reason, why: "", by: "claude" };
+    return { cat, label: q.labels[i] ?? cat, answer: ix && aboutOneThing(ix.CAT[cat]) ? null : said[i].answer, reason: said[i].reason, why: "", by: "claude" };
   });
   const v = rows.some((r) => r.answer === false) ? "bad" : rows.every((r) => r.answer) ? "ok" : "open";
   return { ...ir, v, rows, by: "claude", example: v === "ok" ? null : ir.example };

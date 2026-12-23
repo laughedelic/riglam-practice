@@ -1,4 +1,5 @@
 // What the term data says about a term or a category, as the small objects the tutor card and the lookup tool return.
+import { aboutOneThing } from "./lookup";
 import type { DataIndex } from "./lookup";
 
 export type Facts = Record<string, unknown>;
@@ -22,7 +23,7 @@ export function catFacts(ix: DataIndex, cid: string, label: string): Facts | nul
   const c = ix.CAT[cid];
   if (!c) return null;
   if (c.kind === "dudra") return Object.assign({ label, type: c.type }, termFacts(ix, c.term ?? ""));
-  if (!c.listed) return { label, everyday_category: true, maps_to: c.type };
+  if (!aboutOneThing(c)) return { label, everyday_category: true, maps_to: c.type };
   // A category about one thing ("causes of this clay pot"): it applies a term to that thing, and holds only what the sources state.
   // Of the term only the definition goes with it: what the term is mutually inclusive with is said of the term with no "of".
   const t = c.stop ? ix.DATA.terms[c.stop.slice(c.stop.indexOf(":") + 1)] : null;

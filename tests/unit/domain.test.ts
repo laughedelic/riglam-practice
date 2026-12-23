@@ -1232,8 +1232,8 @@ test("a list of stages kept on the ladder of nine is renumbered: the minds and t
   expect(fromNineStages(upToStage(9)), "the whole old ladder: the whole new one").toEqual(upToStage(12));
   expect(fromNineStages(upToStage(12)), "with depth").toEqual(upToStage(15));
   expect(fromNineStages("0,1,2,3,4,5,6,7"), "stage 6 and a stage of the minds on: causes and effects come on between them").toEqual(upToStage(10));
-  expect(fromNineStages([8]), "one stage alone, a choice: only renumbered").toEqual([11]);
-  expect(fromNineStages([3, 9, 10]), "no stage 6: nothing comes on").toEqual([3, 12, 13]);
+  expect(fromNineStages([8]), "one stage of the minds alone: causes and effects come on below it, where their stops come").toEqual([7, 8, 9, 11]);
+  expect(fromNineStages([3, 9, 10]), "without stage 6 too").toEqual([3, 7, 8, 9, 12, 13]);
   expect(fromNineStages([11]), "steps of depth alone stay alone").toEqual([14]);
   expect(fromNineStages([6, 10]), "depth is not a stage of the minds").toEqual([6, 13]);
   expect(fromNineStages("6, 7,x,13,-1,2.5"), "what is no stage of that ladder is dropped").toEqual([6, 7, 8, 9, 10]);

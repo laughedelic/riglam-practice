@@ -184,8 +184,10 @@ export function caseQuestionRows(ix: DataIndex, it: Item, rng: () => number, siz
   const yes = of.filter((r) => r.answer), no = of.filter((r) => !r.answer), n = Math.min(of.length, size - 1);
   // one of each answer first where the case has both, then as they come
   const first = [yes[0], no[0]].filter((r): r is PlaceRow => !!r), picked = [...first, ...of.filter((r) => !first.includes(r))].slice(0, n);
-  const more = placeQuestionRows(ix, it, rng, size, rest, 0.5) ?? [];
-  const rows = [...picked, ...more.filter((r) => r.answer).slice(0, 1), ...more.filter((r) => !r.answer)].slice(0, size);
+  const more = placeQuestionRows(ix, it, rng, size, rest, 0.5) ?? [], moreNo = more.filter((r) => !r.answer);
+  // a question needs two "no" rows: those first where the case gave fewer, then one "yes" of the course's, then the other "no" rows
+  const short = Math.max(0, 2 - picked.filter((r) => !r.answer).length);
+  const rows = [...picked, ...moreNo.slice(0, short), ...more.filter((r) => r.answer).slice(0, 1), ...moreNo.slice(short)].slice(0, size);
   return rows.some((r) => r.answer) && rows.filter((r) => !r.answer).length >= 2 && picked.length ? shuffle(rows, rng) : null;
 }
 

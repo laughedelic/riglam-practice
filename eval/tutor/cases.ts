@@ -5,7 +5,7 @@ import DATA from "../../src/data/drill-data.json";
 import { cardBody, explainAsk } from "../../src/ai-shared/card";
 import type { AnswerView, DebateAnswer } from "../../src/ai-shared/card";
 import { QCELL } from "../../src/ai-shared/debate";
-import { leavesOpen, makeIndex, matchItem, noteCats } from "../../src/ai-shared/lookup";
+import { leavesOpen, makeIndex, matchFor, noteCats } from "../../src/ai-shared/lookup";
 import type { DataIndex } from "../../src/ai-shared/lookup";
 import { CELLS, NEG_CELL, plainLabel, REL } from "../../src/ai-shared/relations";
 import type { CellId, RelKey } from "../../src/ai-shared/relations";
@@ -64,7 +64,8 @@ export const labelKey = (p: Pick<Pair, "catA" | "catB" | "neg" | "a" | "b">, tex
 function dataLabel(p: Pair, text: string): Label | null {
   const [ca, cb] = [p.catA, p.catB];
   if (!ca || !cb) return null;
-  const it = matchItem(ix, text, FEATURE.has(ca) || FEATURE.has(cb));
+  // inside a case ("the clay pot" where the pair is about this clay pot) words name the thing of that case, as the grading reads them
+  const it = matchFor(ix, text, [ca, cb], FEATURE.has(ca) || FEATURE.has(cb));
   if (!it || !inUniverse(ix, it, ca, cb)) return null;
   // a quality the name leaves open ("a car" for black) is open on that side, as the page reads it (src/domain/vague.ts)
   const side = (c: string, neg: boolean): Kind => (leavesOpen(ix, it, c) ? "open" : it.c.includes(c) !== neg ? "yes" : "no");
@@ -74,7 +75,7 @@ function dataLabel(p: Pair, text: string): Label | null {
 
 /** A listed thing whose name leaves a side open ("a car" for black things): open on that side, the data's answer on the other. */
 function openLabel(p: Pair, text: string, given?: readonly string[]): Label | null {
-  const it = matchItem(ix, text, FEATURE.has(p.catA!) || FEATURE.has(p.catB!));
+  const it = matchFor(ix, text, [p.catA, p.catB], FEATURE.has(p.catA!) || FEATURE.has(p.catB!));
   if (!it) return null;
   const vague = given ?? [p.catA!, p.catB!].filter((c) => leavesOpen(ix, it, c));
   if (!vague.length) return null;

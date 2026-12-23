@@ -12,7 +12,7 @@ import { startFirst } from "../shell/tabs.js";
 import { render } from "../shell/render.js";
 import type { ProgressDoc } from "../types.ts";
 import { freshIntro, normIntro, normPace } from "../../domain/intro.ts";
-import { DEFAULT_STAGES, LADDER, freshRun, fromNineStages, learnerStages, normExRuns, normGuided, normRun } from "../../domain/stages.ts";
+import { DEFAULT_STAGES, LADDER, freshRun, fromNineStages, learnerStages, normExRuns, normGuided, normRun, toNineStages } from "../../domain/stages.ts";
 
 export const PROGRESS = "progress";
 const ID = "learner";
@@ -22,7 +22,8 @@ const canon = (v: unknown): string => Array.isArray(v) ? "[" + v.map(canon).join
   : v && typeof v === "object" ? "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canon((v as Record<string, unknown>)[k])).join(",") + "}"
   : JSON.stringify(v) ?? "null";
 const store = (key: string, v: string | null) => { try { if (v === null) localStorage.removeItem(key); else localStorage.setItem(key, v); } catch { /* private mode: this device starts again next time */ } };
-const docOf = (): ProgressDoc => ({ stages: [...state.stages], ladder: LADDER, terms: state.intro ?? freshIntro(), negation: state.negation, run: state.stageRun, exercises: state.exRuns, guided: state.guided, negOfferAt: state.negOfferAt, pace: state.pace });
+// `stages` stays on the ladder of nine for a device whose app is from before causes and effects were stages: it reads them so, and writes them back so, without `ladder`
+const docOf = (): ProgressDoc => ({ stages: toNineStages(state.stages), ladder: LADDER, ladderStages: [...state.stages], terms: state.intro ?? freshIntro(), negation: state.negation, run: state.stageRun, exercises: state.exRuns, guided: state.guided, negOfferAt: state.negOfferAt, pace: state.pace });
 
 /** The progression changed on this device: kept here, and written for the other devices. */
 export function saveProgress() {
@@ -40,8 +41,9 @@ export function takeProgress(raw: unknown): boolean {
   if (state.progressSent.includes(sig)) return false;
   const d = raw as Partial<ProgressDoc>;
   state.progressSent = [...state.progressSent.slice(-4), sig];
-  // a copy written before causes and effects became stages 7 to 9 has no `ladder`: its stages are numbered on the ladder of nine (domain/stages.ts)
-  const stages = learnerStages(d.ladder === LADDER ? d.stages : fromNineStages(d.stages)), changed = stages.join() !== state.stages.join();
+  // a copy written by an app from before causes and effects became stages 7 to 9 has no `ladder`: its stages are numbered on the ladder of nine (domain/stages.ts)
+  const now = d.ladder === LADDER ? (Array.isArray(d.ladderStages) ? d.ladderStages : d.stages) : fromNineStages(d.stages);
+  const stages = learnerStages(now), changed = stages.join() !== state.stages.join();
   state.stages = stages; store("rd-stages", stages.join(","));
   if (changed && (state.stagesKept || state.syllogismEveryday)) { state.stagesKept = state.syllogismEveryday = false; store("rd-stages-kept", null); store("rd-syllogism-level", null); }
   state.intro = normIntro(d.terms); store("rd-terms", JSON.stringify(state.intro));

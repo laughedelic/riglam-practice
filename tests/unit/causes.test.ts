@@ -9,12 +9,15 @@ import {
   askedKey, buildPool, cardExamples, catOpen, catStage, cellsFor, freshIntro, inUniverse, introduced, itemStage, judgeText, judgeable, nextStop, pairGraded, pairKey, pairOf, pairStage,
   relOfCells, stageMet, stageTerms, stopCat, stopShown, termCats, termTree, unmet,
 } from "../../src/domain";
-import { gradeInstance, instanceQuestion } from "../../src/domain/instance";
+import { gradeInstance, inAll, instanceQuestion } from "../../src/domain/instance";
 import { caseQuestionRows, drawPlace, itemRows } from "../../src/domain/place";
 import { CELLS } from "../../src/ai-shared";
 import { instanceBody } from "../../src/ai-shared/instance";
 import { applyInstanceVerdict } from "../../src/domain/instance";
 import { givenPlace, givenQuestion } from "../../src/domain/given";
+import { grade, gradeDebate } from "../../src/domain/grading";
+import { parseVerdicts } from "../../src/domain/verdict";
+import { fromNineStages, learnerStages, toNineStages } from "../../src/domain/stages";
 import { SESSION_EXERCISES, comeBacks, pairRound, planSession, stepKey } from "../../src/domain/session";
 
 const real = openData as unknown as DrillData;
@@ -130,7 +133,7 @@ test("a learner's words inside a case: this clay pot, a short name, and what the
   expect(name("the book", ["scb", "ccb"])).toBe("this book");
   // the texts' wording with another article
   expect(matchItem(ix, "the clay which is a cause of the clay pot")?.n).toBe("the clay which is a cause of this clay pot");
-  expect(matchItem(ix, "the clay which is a cause of a clay pot")?.n).toBe("the clay which is a cause of this clay pot");
+  expect(matchItem(ix, "the clay which is a cause of a clay pot"), "the clay of any clay pot may be another pot's").toBeNull();
   // short names: the thing of the pair's own case, the one both categories state first
   expect(name("the potter", POT)).toBe("the potter who made this clay pot");
   expect(name("potter", ["dcp", "icp"]), "direct or indirect is stated of the person who makes it").toBe("the person who makes this clay pot");
@@ -141,6 +144,9 @@ test("a learner's words inside a case: this clay pot, a short name, and what the
   expect(name("the fire", ["dcs", "ics"])).toBe("the fire which is a cause of this smoke");
   expect(name("the fire", ["def", "ief"])).toBe("the fire which is an effect of this firewood");
   expect(name("the fire", ["scf", "ccf"])).toBe("this fire");
+  expect(name("this fire", ["def", "ief"]), "a thing of another case gives way to the pair's own").toBe("the fire which is an effect of this firewood");
+  expect(name("this fire", ["dcs", "ics"])).toBe("the fire which is a cause of this smoke");
+  expect(name("the clay which is a cause of this clay pot", ["form", "extf"]), "the full name of a thing of a case is its own wherever it is said").toBe("the clay which is a cause of this clay pot");
   expect(matchFor(ix, "the fire", POT)?.role ?? false, "no fire is stated of the clay pot").toBe(false);
   expect(name("acorn", ["tree", "ict"])).toBe("the acorn which is a cause of this oak tree");
   // "a" and "an" name any such thing, "my" another one
@@ -337,4 +343,82 @@ test("Find an instance, checked by Claude: of a thing the sources say nothing ab
   expect(view("the potter").ir.v).toBe("ok");
   const plain = instanceQuestion(ix, ["form"], seeded(1), upTo(9)), ir = gradeInstance(ix, plain, { text: "a made-up thingamajig" }, null, seeded(1));
   expect(instanceBody(ix, plain, { said: "a made-up thingamajig", v: ir.v, thing: ir.thing, from: ir.from, rows: [] })).not.toContain("About one thing");
+});
+
+test("a set of Find an instance with a category about a case and another beside it keeps the things of the case", () => {
+  for (const n of ["the clay which is a cause of this clay pot", "the potter who made this clay pot"]) {
+    expect(inAll(ix, item(n), ["cpc", "ft"]), n).toBe(true);
+    expect(inAll(ix, item(n), ["ft", "cpc"]), n + ", either order").toBe(true);
+    expect(inAll(ix, item(n), ["ft"]), n + ": no case asked").toBe(false);
+  }
+  const tree = real.items.filter((it) => it.role && it.c.includes("ict") && it.c.includes("tree"));
+  expect(tree.length).toBeGreaterThan(0);
+  for (const it of tree) expect(inAll(ix, it, ["ict", "tree"]), it.n).toBe(true);
+});
+
+test("a Categories question of three rows on a thing of a case has its two \"no\" rows", () => {
+  const pick = item("the pickax used to dig the clay which is a cause of this clay pot"), rows = itemRows(ix, pick, upTo(8));
+  for (let s = 0; s < 40; s++) {
+    const three = caseQuestionRows(ix, pick, seeded(s), 3, rows);
+    expect(three, String(s)).not.toBeNull();
+    expect(three!.length).toBe(3);
+    expect(three!.filter((r) => !r.answer).length, String(s)).toBeGreaterThanOrEqual(2);
+    expect(three!.some((r) => r.answer)).toBe(true);
+  }
+});
+
+test("Claude's yes or no settles nothing in a category about one thing that the sources leave open; a class that rules a thing out still does", () => {
+  // Find an instance: the row stays open, with Claude's words
+  const q = instanceQuestion(ix, ["cpc"], seeded(1), upTo(9)), ir = gradeInstance(ix, q, { text: "a dog" }, null, seeded(1));
+  expect(ir.v).toBe("open");
+  const yes = applyInstanceVerdict(q, ir, q.labels[0] + ": a dog helped the potter => yes", ix)!;
+  expect(yes.v).toBe("open");
+  expect(yes.rows[0]).toMatchObject({ answer: null, by: "claude", reason: "a dog helped the potter" });
+  expect(applyInstanceVerdict(q, ir, q.labels[0] + ": a dog is no cause of it => no", ix)!.rows[0].answer).toBeNull();
+  // Relations and Pervasions: the side about one thing is unsure, the other side as Claude says
+  const p = pair("cpc", "ft"), d = { ix, p, terms: { a: "a cause of this clay pot", b: "a functional thing" } };
+  expect(parseVerdicts("both: a dog | class: Animal | A yes: it guarded the workshop | B yes: it is impermanent", d)).toEqual([{ cell: "both", answer: "unsure" }]);
+  expect(parseVerdicts("A not B: a dog | class: Animal | A yes: it guarded the workshop | B yes: it is impermanent", d), "the other side alone rules it out").toEqual([{ cell: "anb", answer: "no" }]);
+  expect(parseVerdicts("both: space | class: Uncomposed space | A no: it produces nothing | B no: it is permanent", d), "a permanent thing is no cause").toEqual([{ cell: "both", answer: "no" }]);
+  expect(parseVerdicts("both: a dog => yes", d), "a line without its sides").toEqual([{ cell: "both", answer: "unsure" }]);
+  expect(parseVerdicts("both: a dog => yes", { ix, p: pair("form", "extf"), terms: { a: "a form", b: "an external form" } }), "elsewhere as before").toEqual([{ cell: "both", answer: "yes" }]);
+});
+
+test("where the result names a reference example of a case in place of the learner's, it gives the ground the sources state", () => {
+  const p = pair("cpc", "cpe"), ref = p.ex!.anb!;
+  expect(item(ref).role).toBe(true);
+  const ground = groundsOf(item(ref), ["cpc", "cpe"]).join(" ").replace(/\.$/, "");
+  expect(ground).not.toBe("");
+  const empty = { t: "", none: false }, rel = grade(ix, p, { rel: "con", cells: { both: empty, anb: empty, bna: empty, nei: empty } } as never);
+  expect(rel.cells.anb.msg).toEqual(["Missing. For example: ", ref + ". " + ground]);
+  const none = grade(ix, p, { rel: "con", cells: { both: empty, anb: { t: "", none: true }, bna: empty, nei: empty } } as never);
+  expect(none.cells.anb.msg).toEqual(["Counter-example: ", ref + ". " + ground]);
+  const debate = gradeDebate(ix, p, { rel: "con", ans: [0, 1, 2, 3].map(() => ({ say: "why", text: "" })) } as never);
+  expect(debate.cells.anb.msg[1]).toBe("For example: " + ref + ". " + ground + ".");
+  // a reference example that is no thing of a case is named as before
+  const plain = pair("form", "extf"), key = plain.ex!.both!;
+  expect(grade(ix, plain, { rel: plain.relation, cells: { both: empty, anb: empty, bna: empty, nei: empty } } as never).cells.both.msg).toEqual(["Missing. For example: ", key]);
+});
+
+test("the progress document keeps its stages readable by an app from before the renumbering", () => {
+  expect(toNineStages(upTo(12))).toEqual(upTo(9));
+  expect(toNineStages(upTo(15))).toEqual(upTo(12));
+  expect(toNineStages(upTo(9)), "the new stages have no place there").toEqual(upTo(6));
+  expect(toNineStages([7, 8]), "stage 6 stands for them alone").toEqual([6]);
+  expect(toNineStages([3, 11])).toEqual([3, 8]);
+  // what such an app writes back is renumbered once, to where the learner was, with causes and effects on where a stage of the minds is
+  for (const on of [upTo(12), upTo(15), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]]) expect(learnerStages(fromNineStages(toNineStages(on))), on.join()).toEqual(on);
+});
+
+test("pots is listed only to keep its pairs few: a pot the app does not know, such as a teapot, is Claude's to check as in any everyday category", () => {
+  expect(ix.CAT.pot.listed).toBe(true);
+  expect(catFacts(ix, "pot", "pots")).toEqual({ label: "pots", everyday_category: true, maps_to: ix.CAT.pot.type });
+  expect(catFacts(ix, "cpc", "causes of this clay pot")).toHaveProperty("about_one_thing");
+  const q = instanceQuestion(ix, ["pot"], seeded(1), upTo(9)), ir = gradeInstance(ix, q, { text: "a teapot" }, null, seeded(1));
+  expect(ir.v).toBe("open");
+  const a = { said: "a teapot", v: ir.v, thing: ir.thing, from: ir.from, rows: ir.rows.map((r) => ({ label: r.label, answer: r.answer, reason: r.reason, why: r.why })) };
+  expect(instanceBody(ix, q, a)).not.toContain("About one thing");
+  const yes = applyInstanceVerdict(q, ir, q.labels[0] + ": a teapot is a pot for tea => yes", ix)!;
+  expect(yes.rows[0]).toMatchObject({ answer: true, by: "claude" });
+  expect(parseVerdicts("both: a clay pot | class: Clay pot | A yes: it is a pot | B yes: the pot of a moment ago produced this one", { ix, p: pair("pot", "cpc"), terms: { a: "a pot", b: "a cause of this clay pot" } }), "the side about this clay pot stays unsure").toEqual([{ cell: "both", answer: "unsure" }]);
 });

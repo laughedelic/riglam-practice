@@ -50,8 +50,9 @@ export function makeIndex(DATA: DrillData): DataIndex {
   const put = (k: string, it: Item) => { if (k && !ITEMIDX[k]) ITEMIDX[k] = it; };
   for (const it of DATA.items) { const k = spelled(it.n); put(k, it); put(stripDet(k), it); }
   // a thing of one case says "this clay pot" inside its name; a learner may write "the clay which is a cause of the clay pot". Never over
-  // another thing's name, and not for a name that begins with "this": "the book" stays the practice list's book (matchFor finds "this book" where a pair is about it)
-  for (const it of DATA.items) if (it.role) { const k = stripDet(spelled(it.n)); if (!k.startsWith("this ")) for (const d of ["the", "a", "an"]) put(k.replace(/\bthis /g, d + " "), it); }
+  // another thing's name, and not for a name that begins with "this": "the book" stays the practice list's book (matchFor finds "this book" where a pair is about it).
+  // Not with "a" or "an": "the clay which is a cause of a clay pot" may be the clay of another pot
+  for (const it of DATA.items) if (it.role) { const k = stripDet(spelled(it.n)); if (!k.startsWith("this ")) put(k.replace(/\bthis /g, "the "), it); }
   const ALIASIDX = table<Item>();
   for (const [k, v] of Object.entries(DATA.aliases || {})) {
     const it = DATA.items.find((i) => i.n === v);
@@ -130,6 +131,12 @@ export function categoryOf(ix: DataIndex, text: unknown): string | null {
   return (term && ix.DATA.cats.find((c) => c.kind === "dudra" && c.term === term)?.id) || null;
 }
 /**
+ * Whether a category is about one thing of a case ("causes of this clay pot"): listed, with the stop of the term it applies to that thing. Of
+ * such a category only what the sources state counts, and Claude does not settle the rest. Pots is listed only to keep its pairs few: what the
+ * app does not state of it, Claude checks as in any everyday category.
+ */
+export const aboutOneThing = (c: { listed?: boolean; stop?: string | null } | null | undefined): boolean => !!c?.listed && !!c.stop;
+/**
  * How a thing stands to a category: in it, outside it, or open. Open: its name leaves the quality open ("a chair" may be wooden: `may`), or
  * nothing is stated where only statements count: a `listed` category (whether a chair is a cause of this clay pot), and any everyday
  * category for a `role` thing (whether the clay which is a cause of this clay pot is red). An open thing says nothing about the category.
@@ -170,8 +177,10 @@ export function matchItem(ix: DataIndex, text: unknown, exactOnly?: boolean): It
  */
 export function matchFor(ix: DataIndex, text: unknown, cats: readonly (string | null | undefined)[], exactOnly?: boolean): Item | null {
   const it = matchItem(ix, text, exactOnly), about = cats.filter((c): c is string => !!c && !!ix.CAT[c]?.listed), k = spelled(text);
-  if (it?.role || !about.length || !k || /^(a|an|some|my|your) /.test(k)) return it;
+  if (!about.length || !k || /^(a|an|some|my|your) /.test(k)) return it;
   const bare = stripDet(k).replace(/^this /, ""), stated = (x: Item) => about.some((c) => standing(ix, x, c) !== "open");
+  // a thing of a case is itself where the pair's case states it; one of another case ("this fire" where the pair is about this firewood) gives way to the short names of the pair's own
+  if (it?.role && stated(it)) return it;
   const own = ix.ITEMIDX["this " + bare];
   if (own?.role && stated(own)) return own;
   const named = ix.DATA.items.filter((x) => x.role && stated(x) && x.short?.some((n) => spelled(n) === bare));

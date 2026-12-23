@@ -31,10 +31,11 @@ const offCase = (ix: DataIndex, it: Pick<Item, "role">, a: string, b: string): b
 /**
  * Whether the item can be used for the two categories: not one that says nothing about either (its name leaves it open, "a chair" for wooden
  * things, or nothing is stated of it for a category about one case: `leavesOpen`), no thing of a case where neither category is about one, no
- * sense-object items for sense categories, no body items where the body is skipped.
+ * sense-object items for sense categories, no body items where the body is skipped. `cased`: a category about a case is among the others the two are
+ * asked with (a set of Find an instance), so a thing of a case is not kept out for these two alone.
  */
-export function inUniverse(ix: DataIndex, it: Item, a: string, b: string): boolean {
-  if (leavesOpen(ix, it, a, b) || offCase(ix, it, a, b)) return false;
+export function inUniverse(ix: DataIndex, it: Item, a: string, b: string, cased = false): boolean {
+  if (leavesOpen(ix, it, a, b) || (!cased && offCase(ix, it, a, b))) return false;
   const sense = ix.CAT[a].sense || ix.CAT[b].sense;
   if (sense && it.comp) return false;
   if (it.body && (ix.DATA.bodySkip.includes(a) || ix.DATA.bodySkip.includes(b))) return false;

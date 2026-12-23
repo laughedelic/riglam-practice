@@ -249,10 +249,12 @@ export interface FlagDoc {
 
 /** collection `progress`, the one document `learner`: how far the learner has come, the same on every device signed in to one account (practice/progress.ts). No `at`, on purpose: see there. */
 export interface ProgressDoc {
-  /** the stages on (`rd-stages`) */
+  /** the stages on, numbered on the ladder of nine (src/domain/stages.ts, toNineStages), for an app from before causes and effects were stages 7 to 9; `ladderStages` is what this app reads */
   stages: number[];
-  /** which numbering `stages` is in (src/domain/stages.ts, LADDER): 2 with causes and effects as stages 7 to 9; absent in a copy written on the ladder of nine stages, which is renumbered when it is read */
+  /** 2 (src/domain/stages.ts, LADDER): the copy was written with `ladderStages`; absent in one an app from before wrote, whose `stages` are renumbered when it is read (`fromNineStages`) */
   ladder?: number;
+  /** the stages on (`rd-stages`), as this ladder numbers them */
+  ladderStages?: number[];
   /** the course terms met at their stops (`rd-terms`) */
   terms: Intro;
   /** the step of the negation track (`rd-negation`) */

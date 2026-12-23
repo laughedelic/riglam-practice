@@ -136,12 +136,12 @@ describe("what is replaced", () => {
 describe("the stages of a file made before causes and effects were stages", () => {
   const fileOf = (version: number, stages: string) => parseDataFile(JSON.stringify({ format: FORMAT, version, collections: {}, preferences: { "rd-stages": stages, "rd-blitz": "1" } }));
 
-  it("renumbers a version 1 file's stages: the minds and the steps of depth three higher, the new stages on between stage 6 and the minds", () => {
+  it("renumbers a version 1 file's stages: the minds and the steps of depth three higher, the new stages on below the minds", () => {
     expect(VERSION).toBe(2);
     expect(fileOf(1, "0,1,2,3,4,5,6").preferences["rd-stages"]).toBe("0,1,2,3,4,5,6");
     expect(fileOf(1, "0,1,2,3,4,5,6,7,8").preferences["rd-stages"]).toBe("0,1,2,3,4,5,6,7,8,9,10,11");
     expect(fileOf(1, "0,1,2,3,4,5,6,7,8,9,10").preferences["rd-stages"]).toBe("0,1,2,3,4,5,6,7,8,9,10,11,12,13");
-    expect(fileOf(1, "8").preferences["rd-stages"], "one stage alone: only renumbered").toBe("11");
+    expect(fileOf(1, "8").preferences["rd-stages"], "a stage of the minds alone: causes and effects come on below it").toBe("7,8,9,11");
     expect(fileOf(1, "0,1,2,3,4,5,6,7,8").preferences["rd-blitz"], "the other settings as they were").toBe("1");
   });
 

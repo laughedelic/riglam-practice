@@ -56,14 +56,23 @@ export const LADDER_TOP = 12;
 export const LADDER = 2;
 /**
  * The stages of a list numbered on the ladder of nine stages, as this ladder numbers them: 0 to 6 as they are, 7 to 12 three higher. Anything else is
- * dropped. Where the list had stage 6 and one of the minds' stages (7 to 9) on, the new stages 7 to 9 come on with them: they lie between two stages
- * the learner draws from, and a stage left off there would have its terms' stops come (they follow the highest stage) with no question to follow them.
+ * dropped. Where the list had one of the minds' stages (7 to 9) on, the new stages 7 to 9 come on with it, also where the stages below were off: they lie
+ * below a stage the learner draws from, and a stage left off there would have its terms' stops come (they follow the highest stage) with no question to follow them.
  */
 export function fromNineStages(raw: unknown): number[] {
   const list: unknown[] = typeof raw === "string" ? raw.split(",").map((s) => (s.trim() ? +s : NaN)) : Array.isArray(raw) ? raw : [];
   const old = list.filter((n): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 12);
-  const between = old.includes(6) && old.some((n) => n >= 7 && n <= 9) ? [7, 8, 9] : [];
+  const between = old.some((n) => n >= 7 && n <= 9) ? [7, 8, 9] : [];
   return [...old.filter((n) => n < 7), ...between, ...old.filter((n) => n >= 7).map((n) => n + 3)];
+}
+/**
+ * The stages as the ladder of nine numbers them, for the app from before causes and effects were stages, which reads the progress document's `stages` that way
+ * (src/app/practice/progress.ts): 0 to 6 as they are, 10 to 15 three lower. Stages 7 to 9 have no place there and are left out; stage 6 stands for them where
+ * nothing else is left.
+ */
+export function toNineStages(on: Stages): number[] {
+  const out = [...new Set(on.flatMap((n) => (n < 7 ? [n] : n <= 9 ? [] : [n - 3])))].sort((a, b) => a - b);
+  return out.length ? out : [6];
 }
 /** The stages of the ladder as a row of rings shows them (the roadmap's foot, the stage station): those that bring course terms. Stage 0, everyday things alone, is on the Progression page only. */
 export const RING_STAGES: readonly Stage[] = STAGES.filter((s) => s.n >= 1 && s.n <= LADDER_TOP);
