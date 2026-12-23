@@ -4,6 +4,8 @@
 // `loading` at once, so that the page reads that question with the device's own voice instead of waiting.
 import type { Speaker } from "../platform/types";
 import { tutorError } from "./tutor";
+import wasmUrl from "phonon-tts/wasm/phonon_tts_bg.wasm?url";
+import simdWasmUrl from "phonon-tts/wasm/phonon_tts_simd_bg.wasm?url";
 
 type Phonon = import("phonon-tts").PhononTTS;
 
@@ -25,13 +27,29 @@ export const DEVICE_VOICES: { id: string; name: string }[] = [
 /** Whether this browser can run the model at all: a module worker and WebAssembly. */
 export const deviceVoicePossible = (): boolean => typeof Worker === "function" && typeof WebAssembly === "object" && typeof caches === "object";
 
-const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError" || (e as { name?: string })?.name === "AbortError";
 const mb = (n: number) => Math.round(n / 1e6);
 
 // Hugging Face refuses a download whose request names a page on workers.dev as its referrer (it answers 404, without the CORS header, so the
 // browser says only "Failed to fetch"), and this app is served from workers.dev. The files are therefore fetched here without a referrer and put
 // in the cache that phonon-tts reads before it fetches anything itself (CACHE_NAME in its fetch.js, by the same URLs), so that it finds them all there.
 const PHONON_CACHE = "phonon-tts-v1";
+// The model's WebAssembly is one of the app's own files, kept by the service worker as it goes by (vite.config.js). On the first visit no worker watches the
+// page yet, so the build this browser runs is put in the same cache from here: with Relaxed SIMD where the browser has it, as phonon-tts chooses (its simd.js,
+// which it does not export). The builds with threads need a cross-origin isolated page, which this app is not.
+const WASM_CACHE = "phonon-wasm";
+const RELAXED_SIMD_PROBE = new Uint8Array([
+  0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 61, 1, 59, 0, 253, 12,
+  ...Array(16).fill(0), 253, 12, ...Array(16).fill(0), 253, 12, ...Array(16).fill(0), 253, 133, 2, 11,
+]);
+const ownFile = (u: string) => new URL(u, location.href).href;
+async function keepWasm(): Promise<void> {
+  const url = ownFile(WebAssembly.validate(RELAXED_SIMD_PROBE) ? wasmUrl : simdWasmUrl);
+  const cache = await caches.open(WASM_CACHE);
+  if (await cache.match(url)) return;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`the app answered ${res.status}`);
+  await cache.put(url, res);
+}
 async function download(urls: string[], progress: (loaded: number, total: number) => void): Promise<void> {
   const cache = await caches.open(PHONON_CACHE);
   const missing: string[] = [];
@@ -61,6 +79,9 @@ async function download(urls: string[], progress: (loaded: number, total: number
   }));
 }
 
+/** A reading asked for. `ahead`: for a question that is not on screen yet, so it gives way to one that is (phonon-tts makes one at a time, in the order asked). */
+interface Job { text: string; voice: string; ahead: boolean; signal?: AbortSignal; resolve(b: Blob): void; reject(e: unknown): void }
+
 export function createDeviceSpeaker(): Speaker {
   let tts: Phonon | null = null;
   let loading: Promise<Phonon> | null = null;
@@ -85,8 +106,9 @@ export function createDeviceSpeaker(): Speaker {
     };
     const files = [spec.weights.q8, spec.tokenizer, spec.config, ...Object.values(spec.voices)];
     loading = download(files, (loaded, total) => tell(`Downloading the voice: ${mb(loaded)} of ${mb(total)} MB. Your device’s own voice reads meanwhile.`))
+      .then(keepWasm)
       .then(() => import("phonon-tts"))
-      .then(({ PhononTTS }) => PhononTTS.load({ lang: "en", quant: "q8", threads: "auto", model: spec }))
+      .then(({ PhononTTS }) => PhononTTS.load({ lang: "en", quant: "q8", threads: "auto", model: spec, wasmUrl: ownFile(wasmUrl), simdWasmUrl: ownFile(simdWasmUrl) }))
       .then((t) => {
         tts = t;
         tell("Ready: Phonon reads on this device, also offline.");
@@ -101,6 +123,39 @@ export function createDeviceSpeaker(): Speaker {
       });
     return loading;
   };
+  const jobs: Job[] = [];
+  let now: { job: Job; ctl: AbortController } | null = null;
+  const drop = (job: Job) => { const i = jobs.indexOf(job); if (i >= 0) { jobs.splice(i, 1); job.reject(tutorError("cancelled", "cancelled")); } };
+  /** Makes the next clip, one that is waited for before those made ahead; one made ahead is given up for it and made again after. */
+  const pump = (): void => {
+    const urgent = jobs.find((j) => !j.ahead);
+    if (now) { if (now.job.ahead && urgent) now.ctl.abort(); return; }
+    const job = urgent ?? jobs[0];
+    if (!job || !tts) return;
+    jobs.splice(jobs.indexOf(job), 1);
+    const mine = { job, ctl: new AbortController() };
+    now = mine;
+    const stop = () => mine.ctl.abort();
+    job.signal?.addEventListener("abort", stop, { once: true });
+    tts.synthWav(job.text, { voice: job.voice, signal: mine.ctl.signal }).then((blob) => {
+      // phonon-tts ends a cancelled reading without an error, with the part it had made
+      if (mine.ctl.signal.aborted) throw tutorError("cancelled", "cancelled");
+      if (!blob.size) throw tutorError("unavailable", "the clip is empty");
+      job.resolve(blob);
+    }).catch((e: unknown) => {
+      if (job.signal?.aborted) job.reject(tutorError("cancelled", "cancelled"));
+      else if (mine.ctl.signal.aborted) jobs.unshift(job);
+      else if (typeof (e as { code?: unknown })?.code === "string") job.reject(e);
+      else { const why = tutorError("unavailable", String((e as Error)?.message || e)); job.reject(why); broke(why); }
+    }).finally(() => { job.signal?.removeEventListener("abort", stop); now = null; pump(); });
+  };
+  /** The model stopped (its worker does not come back once it failed): it is let go, and the next reading, or the switch, starts it again from what was downloaded. */
+  const broke = (why: unknown): void => {
+    try { tts?.dispose(); } catch { /* gone already */ }
+    tts = null; loading = null;
+    for (const j of jobs.splice(0)) j.reject(why);
+    tell("The voice on this device stopped. It starts again with a later question, or when switched off and on.");
+  };
   return {
     voices: DEVICE_VOICES,
     local: true,
@@ -113,18 +168,19 @@ export function createDeviceSpeaker(): Speaker {
         if (!failedOnce) void load().catch(() => {});
         throw tutorError(failedOnce ? "unavailable" : "loading", "the voice is not ready yet");
       }
+      const { signal } = options;
+      if (signal?.aborted) throw tutorError("cancelled", "cancelled");
       const id = DEVICE_VOICES.some((v) => v.id === voice) ? voice : DEVICE_VOICES[0].id;
-      try {
-        const blob = await tts.synthWav(text, { voice: id, signal: options.signal });
-        // phonon-tts ends a cancelled reading without an error, with the part it had made
-        if (options.signal?.aborted) throw tutorError("cancelled", "cancelled");
-        if (!blob.size) throw tutorError("unavailable", "the clip is empty");
-        return blob;
-      } catch (e) {
-        if (typeof (e as { code?: unknown })?.code === "string") throw e;
-        if (options.signal?.aborted || isAbort(e)) throw tutorError("cancelled", "cancelled");
-        throw tutorError("unavailable", String((e as Error)?.message || e));
-      }
+      return new Promise<Blob>((resolve, reject) => {
+        const job: Job = { text, voice: id, ahead: !!options.ahead, signal, resolve, reject };
+        signal?.addEventListener("abort", () => drop(job), { once: true });
+        jobs.push(job);
+        pump();
+      });
+    },
+    hurry(text, voice) {
+      const job = [...(now ? [now.job] : []), ...jobs].find((j) => j.text === text && j.voice === voice);
+      if (job) { job.ahead = false; pump(); }
     },
   };
 }

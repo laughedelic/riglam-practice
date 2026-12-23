@@ -133,7 +133,7 @@ function remoteVoice(){
   if(!r||!r.voices.length||Date.now()<v.remoteUntil) return null;
   if(v.voiceId&&!v.voiceId.startsWith(SERVER)) return null;
   const id=v.voiceId.slice(SERVER.length), voice=(r.voices.find(x=>x.id===id)||r.voices[0]).id;
-  return {key:voice,clip:(text,signal)=>r.clip(text,voice,{signal}),failed:why=>{
+  return {key:voice,clip:(text,signal,ahead)=>r.clip(text,voice,{signal,ahead}),hurry:text=>{ if(r.hurry) r.hurry(text,voice); },failed:why=>{
     if(v.remote!==r) return;      // told late, after a switch to other voices: it says nothing about those
     // the voice on this device is still downloading, or a clip was given up on: the device's own voice reads this one, and the next is asked again
     if(r.local&&why&&(why.code==="loading"||why.code==="cancelled")) return;

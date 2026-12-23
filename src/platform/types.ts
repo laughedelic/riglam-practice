@@ -139,7 +139,9 @@ export interface Speaker {
   /** the voices the server reads with, as the list shows them; the first is the default */
   voices: { id: string; name: string }[];
   /** the audio of `text` read by `voice` (one of `voices`). Rejects with an error that has a `code` (`rate_limited` when the day's limit is used, with `resetsAt`; `unavailable`; `offline`; `cancelled`). */
-  clip(text: string, voice: string, options?: { signal?: AbortSignal }): Promise<Blob>;
+  clip(text: string, voice: string, options?: { signal?: AbortSignal; ahead?: boolean }): Promise<Blob>;
+  /** a clip asked for `ahead` (for a question that is not on screen yet) is waited for now: it goes before the others. Only voices that make one clip at a time have it. */
+  hurry?(text: string, voice: string): void;
   /** true for voices made on this device (platform.deviceVoice): nothing is sent anywhere once the model is downloaded. A clip asked for before then rejects with `loading`. */
   local?: boolean;
   /** starts getting the voices ready (the model's download) without reading anything */
