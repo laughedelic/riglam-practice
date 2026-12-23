@@ -2,6 +2,7 @@
 // one comes after those before it, by the day it was given. Their rules are in src/domain/challenge.ts (what a challenge is, how its questions are made,
 // the record of how each went, which still wait); this is the page around them.
 //
+// They are on trial: the Challenges switch of Experiments (`state.chalOn`; off in the real app, on in a Preview) says whether the page has any.
 // The platform gives them to a device that has the Magic Key (`challenge`, fetched in the background and kept for offline) and says when they changed.
 // The roadmap has their stop while there are any (path/roadmap.tsx), and asks to look for more every time it opens. The stop opens their page
 // (path/challenge.tsx), which stands in for Review as the Progression page does (`state.chalPage`; any setTab closes it). It is a timeline: the earliest
@@ -35,6 +36,8 @@ export const CHALLENGE_NAME = "Challenge";
 /** What Next says on the result of the last question. */
 export const CHALLENGE_BACK = "Back to the challenge";
 const KEY = "rd-challenge";
+/** Where the device keeps its Challenges switch ("1" or "0"; app.js reads it at the start). */
+export const CHALLENGE_ON = "rd-challenge-on";
 
 /** A challenge as this device has it. */
 export interface ChallengeNow {
@@ -215,13 +218,27 @@ export function setChallenges(raw: unknown): void {
 }
 /** Reads the challenges the platform holds, at the start, after a Magic Key was taken in place, and whenever the platform says they changed. */
 export async function loadChallenge(platform: { challenge?(): Promise<object | null>; lookForChallenge?(): void }): Promise<void> {
+  state.chalLoad = platform.challenge ? () => loadChallenge(platform) : null;
   state.chalLook = platform.lookForChallenge ? () => platform.lookForChallenge?.() : null;
-  let raw: unknown;
-  try { raw = platform.challenge ? await platform.challenge() : null; } catch { raw = null; }
-  setChallenges(raw);
+  let raw: unknown = null;
+  if (state.chalOn) try { raw = platform.challenge ? await platform.challenge() : null; } catch { /* nothing heard */ }
+  setChallenges(state.chalOn ? raw : null);       // the switch may have been turned off meanwhile
+}
+/** Whether this device can have challenges, so that Experiments has their switch: the platform gives them, to a device with the Magic Key. */
+export const challengesAvailable = (): boolean => !!state.chalLoad && !!state.keyHeld;
+/**
+ * The Challenges switch of Experiments: off, the page has none of them (no stop on the roadmap, no page), while what the device keeps of how each one went
+ * stays for when it is on again. The choice is kept on the device, whatever the default of the build was.
+ */
+export function setChallengesOn(on: boolean): void {
+  state.chalOn = on;
+  try { localStorage.setItem(CHALLENGE_ON, on ? "1" : "0"); } catch { /* storage blocked */ }
+  void state.chalLoad?.();
+  if (on) lookForChallenge();
+  render();
 }
 /** The roadmap opened: the platform looks for more challenges, where it can. */
-export function lookForChallenge(): void { if (state.chalLook) state.chalLook(); }
+export function lookForChallenge(): void { if (state.chalOn && state.chalLook) state.chalLook(); }
 
 /** Puts question `i` of the challenge on screen in its exercise. Whether it did: not when this device's data cannot make it. */
 function ask(c: ChallengeNow, i: number): boolean {

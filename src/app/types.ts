@@ -515,7 +515,11 @@ export interface State {
   dailyOptions: DailyOptions | null;
   /** what the roadmap last said of the size of a session (`dailySize`), or null before it said anything */
   dailySaid: string | null;
-  /** the challenges that everyone gets, as this device has them, by their day (practice/challenge.ts); none: there are none, or this device has no Magic Key */
+  /** the Challenges switch of Experiments (`rd-challenge-on`): off in the real app, on in a Preview */
+  chalOn: boolean;
+  /** reads the challenges the platform holds again (the switch was turned), or null where the platform has none to give */
+  chalLoad: (() => Promise<void>) | null;
+  /** the challenges that everyone gets, as this device has them, by their day (practice/challenge.ts); none: there are none, their switch is off, or this device has no Magic Key */
   chals: ChallengeNow[];
   /** the challenges' page stands in for Review (path/challenge.tsx) */
   chalPage: boolean;

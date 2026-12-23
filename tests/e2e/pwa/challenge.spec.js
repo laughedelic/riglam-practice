@@ -5,7 +5,7 @@
 // back. A challenge has no clock by itself: Sprint is its own there, switched by the stopwatch, and no exercise's switch is touched by it.
 import { test, expect } from "../../support/test.js";
 import { giveKey } from "../../support/data-key.js";
-import { answerFirst, explainChoice, openMenu, overflow, relOptions, roadmap } from "../../support/page.js";
+import { answerFirst, explainChoice, openMenu, openSettings, overflow, relOptions, roadmap } from "../../support/page.js";
 
 const DOC = {
   id: "2026-11-07-colors-and-shapes", date: "2026-11-07", title: "Colors and shapes", note: "From Friday's practice: color and shape, the two kinds of visible form.",
@@ -65,7 +65,8 @@ async function answerRight(page) {
   await answerFirst(page, { own: true, text: (i, cell) => refs[cell] });
 }
 /** A page of a device with the Magic Key, whose server has this challenge (or none). */
-async function open(page, challenge = { version: "c1", doc: DOC }) {
+async function open(page, challenge = { version: "c1", doc: DOC }, { on = true } = {}) {
+  if (on) await page.addInitScript(() => { try { localStorage.setItem("rd-challenge-on", "1"); } catch { /* no storage */ } });   // the Challenges switch: off in the real app
   await page.addInitScript(() => {
     try { if (localStorage.getItem("rd-stages") === null) localStorage.setItem("rd-stages", "0,1,2,3"); } catch { /* no storage */ }
     window.__riglamTest = (t) => { window.__t = t; };
@@ -637,4 +638,37 @@ test("two windows of the app keep how a challenge went together: neither writes 
   await expect(mark(page)).toHaveText("3 of 3");
   await answerRight(page);
   await expect.poll(stored).toEqual({ seen: true, marks: { 0: "ok", 1: "bad", 2: "ok" } });
+});
+
+test("challenges are an experiment: off in the real app, with no stop on the roadmap; their switch in Experiments brings them, and off again it keeps how they went", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("rd-exp", "1"));   // Experiments shown on this device
+  await open(page, { version: "c1", doc: set(DOC) }, { on: false });
+  const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem("rd-challenge") || "{}"));
+  // the device has heard of the challenge, and shows nothing of it
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("riglam.challenge"))).toContain(DOC.id);
+  await openMenu(page);
+  await expect(stop(page)).toHaveCount(0);
+  await openSettings(page);
+  const sw = page.getByRole("switch", { name: "Challenges", exact: true });
+  await expect(sw).toHaveAttribute("aria-checked", "false");
+  await sw.click();
+  await expect(sw).toHaveAttribute("aria-checked", "true");
+  await openMenu(page);
+  await expect(stop(page)).toHaveAccessibleName("Challenge, new: Colors and shapes");
+  await stop(page).click();
+  await expect(titles(page)).toHaveText(["Colors and shapes"]);
+  expect((await kept())[DOC.id]).toMatchObject({ seen: true });
+  // off: the stop goes, also after a reload, and the record stays
+  await openSettings(page);
+  await sw.click();
+  await expect(sw).toHaveAttribute("aria-checked", "false");
+  await page.reload();
+  await expect(relOptions(page)).toHaveCount(5);
+  await openMenu(page);
+  await expect(stop(page)).toHaveCount(0);
+  expect((await kept())[DOC.id]).toMatchObject({ seen: true });
+  await openSettings(page);
+  await sw.click();
+  await openMenu(page);
+  await expect(stop(page)).toHaveAccessibleName("Challenge, 1 open");
 });
