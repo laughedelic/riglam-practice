@@ -425,7 +425,7 @@ const labelKey = (s: string) => s.replace(/[*"“”‘’']/g, "").replace(/\s+
 
 /**
  * Claude's lines on the categories of an answer the data left open (src/ai-shared/instance.ts, INSTANCE_CHECK): for each category its verdict and its reason, by the
- * category's label, or, when the labels do not match, in the order of the set when there is one verdict line for each. Null when they cannot be read for every category.
+ * category's label, or, when no line names a category of the set, in the order of the set when there is one verdict line for each. Null when they cannot be read for every category.
  */
 export function parseInstanceVerdict(text: string | null | undefined, labels: readonly string[]): { answer: boolean | null; reason: string }[] | null {
   const lines = String(text || "").split("\n").map((l) => l.replace(/^[-•*\s]+/, "").replace(/\*\*/g, "").trim()).filter((l) => VERDICT_END.test(l));
@@ -435,13 +435,15 @@ export function parseInstanceVerdict(text: string | null | undefined, labels: re
   };
   const all = lines.map(read), keys = labels.map(labelKey);
   const by = keys.map((k) => all.find((x) => x.label === k));
-  const got = by.every(Boolean) ? by : all.length === labels.length ? all : null;
+  // Line order stands in for the labels only when no line names a category of the set: a line that names one, repeated or not, leaves the others unjudged.
+  const named = all.some((x) => keys.includes(x.label));
+  const got = by.every(Boolean) ? by : !named && all.length === labels.length ? all : null;
   return got ? got.map((x) => ({ answer: x!.answer, reason: x!.reason })) : null;
 }
 
 /**
- * The result once Claude has judged an answer the data left open: the rows the data settled stay as they are; the others take Claude's verdict and reason (`by`
- * "claude"). The verdict is wrong when a row says no, right when every row says yes, and open while Claude leaves one unsure. Null when there is nothing to settle
+ * The result once Claude has judged an answer the data left open: the rows the data settled stay as they are; the others, also those an earlier check of Claude's
+ * settled, take Claude's (new) verdict and reason (`by` "claude"). The verdict is wrong when a row says no, right when every row says yes, and open while Claude leaves one unsure. Null when there is nothing to settle
  * (the result is not open) or Claude's lines cannot be read for every category.
  */
 export function applyInstanceVerdict(q: Pick<InstanceQuestion, "cats" | "labels">, ir: InstanceResult, text: string | null | undefined): InstanceResult | null {
@@ -450,7 +452,7 @@ export function applyInstanceVerdict(q: Pick<InstanceQuestion, "cats" | "labels"
   if (!said) return null;
   const rows: InstanceRow[] = q.cats.map((cat, i) => {
     const had = ir.rows.find((r) => r.cat === cat);
-    if (had && had.answer !== null) return had;
+    if (had && had.answer !== null && !had.by) return had;
     return { cat, label: q.labels[i] ?? cat, answer: said[i].answer, reason: said[i].reason, why: "", by: "claude" };
   });
   const v = rows.some((r) => r.answer === false) ? "bad" : rows.every((r) => r.answer) ? "ok" : "open";
