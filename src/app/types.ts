@@ -108,6 +108,8 @@ export interface InstanceDoc {
   /** Claude's explanation, and when Claude's verdict came */
   explain?: string;
   verifiedAt?: string;
+  /** when Claude's explanation was last saved, so an export that carries it wins over a copy without it (store/transfer.ts, stampOf) */
+  updatedAt?: string;
   at: string;
 }
 
