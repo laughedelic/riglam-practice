@@ -62,7 +62,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "@simplewebauthn/server": "^14.1.0",
-    "hono": "^4.13.23",
+    "hono": "^4.13.26",
     "preact": "11.2.0"
   }
 }
