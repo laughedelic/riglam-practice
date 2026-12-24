@@ -74,6 +74,15 @@ export function toNineStages(on: Stages): number[] {
   const out = [...new Set(on.flatMap((n) => (n < 7 ? [n] : n <= 9 ? [] : [n - 3])))].sort((a, b) => a - b);
   return out.length ? out : [6];
 }
+/**
+ * The stages that a progress document of an app from before that change stands for on a device whose own are `own`. Such an app writes `stages` back without
+ * this ladder's numbers whenever an answer is recorded: while they still say what the device's own do in the old numbers, the device keeps its own, with the
+ * stages 7 to 9, which the old numbers leave out. Otherwise the learner moved on that app, and they are renumbered (`fromNineStages`).
+ */
+export function stagesFromNine(raw: unknown, own: Stages): number[] {
+  const nine = Array.isArray(raw) ? [...new Set(raw)].sort((a, b) => a - b).join() : "";
+  return nine && nine === toNineStages(own).join() ? [...own] : fromNineStages(raw);
+}
 /** The stages of the ladder as a row of rings shows them (the roadmap's foot, the stage station): those that bring course terms. Stage 0, everyday things alone, is on the Progression page only. */
 export const RING_STAGES: readonly Stage[] = STAGES.filter((s) => s.n >= 1 && s.n <= LADDER_TOP);
 /** The steps of depth that are on: how far past the ladder's last stage the highest stage on is, 0 to MAX_STAGE - LADDER_TOP. */

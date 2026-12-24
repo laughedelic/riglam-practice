@@ -12,7 +12,7 @@ import { startFirst } from "../shell/tabs.js";
 import { render } from "../shell/render.js";
 import type { ProgressDoc } from "../types.ts";
 import { freshIntro, normIntro, normPace } from "../../domain/intro.ts";
-import { DEFAULT_STAGES, LADDER, freshRun, fromNineStages, learnerStages, normExRuns, normGuided, normRun, toNineStages } from "../../domain/stages.ts";
+import { DEFAULT_STAGES, LADDER, freshRun, learnerStages, normExRuns, normGuided, normRun, stagesFromNine, toNineStages } from "../../domain/stages.ts";
 
 export const PROGRESS = "progress";
 const ID = "learner";
@@ -41,8 +41,8 @@ export function takeProgress(raw: unknown): boolean {
   if (state.progressSent.includes(sig)) return false;
   const d = raw as Partial<ProgressDoc>;
   state.progressSent = [...state.progressSent.slice(-4), sig];
-  // a copy written by an app from before causes and effects became stages 7 to 9 has no `ladder`: its stages are numbered on the ladder of nine (domain/stages.ts)
-  const now = d.ladder === LADDER ? (Array.isArray(d.ladderStages) ? d.ladderStages : d.stages) : fromNineStages(d.stages);
+  // a copy written by an app from before causes and effects became stages 7 to 9 has no `ladder`: its stages are numbered on the ladder of nine, which leaves these three out (domain/stages.ts, stagesFromNine)
+  const now = d.ladder === LADDER ? (Array.isArray(d.ladderStages) ? d.ladderStages : d.stages) : stagesFromNine(d.stages, state.stages);
   const stages = learnerStages(now), changed = stages.join() !== state.stages.join();
   state.stages = stages; store("rd-stages", stages.join(","));
   if (changed && (state.stagesKept || state.syllogismEveryday)) { state.stagesKept = state.syllogismEveryday = false; store("rd-stages-kept", null); store("rd-syllogism-level", null); }

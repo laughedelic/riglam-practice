@@ -17,7 +17,7 @@ import { applyInstanceVerdict } from "../../src/domain/instance";
 import { givenPlace, givenQuestion } from "../../src/domain/given";
 import { grade, gradeDebate } from "../../src/domain/grading";
 import { parseVerdicts } from "../../src/domain/verdict";
-import { fromNineStages, learnerStages, toNineStages } from "../../src/domain/stages";
+import { fromNineStages, learnerStages, stagesFromNine, toNineStages } from "../../src/domain/stages";
 import { SESSION_EXERCISES, comeBacks, pairRound, planSession, stepKey } from "../../src/domain/session";
 
 const real = openData as unknown as DrillData;
@@ -140,6 +140,7 @@ test("a learner's words inside a case: this clay pot, a short name, and what the
   expect(name("the clay", POT)).toBe("the clay that became this clay pot");
   expect(name("the clay", ["dcp", "icp"])).toBe("the clay which is a cause of this clay pot");
   expect(name("Shards", POT, true), "a short name counts as the thing's own").toBe("the shards, once this clay pot is broken");
+  expect(name("the shards of a pot", POT), "the shards of any pot are not this one's").toBeNull();
   expect(name("the potter's wheel", ["scp", "ccp"])).toBe("the potter's wheel which is a cause of this clay pot");
   expect(name("the fire", ["dcs", "ics"])).toBe("the fire which is a cause of this smoke");
   expect(name("the fire", ["def", "ief"])).toBe("the fire which is an effect of this firewood");
@@ -421,4 +422,22 @@ test("pots is listed only to keep its pairs few: a pot the app does not know, su
   const yes = applyInstanceVerdict(q, ir, q.labels[0] + ": a teapot is a pot for tea => yes", ix)!;
   expect(yes.rows[0]).toMatchObject({ answer: true, by: "claude" });
   expect(parseVerdicts("both: a clay pot | class: Clay pot | A yes: it is a pot | B yes: the pot of a moment ago produced this one", { ix, p: pair("pot", "cpc"), terms: { a: "a pot", b: "a cause of this clay pot" } }), "the side about this clay pot stays unsure").toEqual([{ cell: "both", answer: "unsure" }]);
+});
+
+test("an older app that writes the progression back takes no stage away: a device keeps its own while the old numbers say the same", () => {
+  expect(stagesFromNine(upTo(6), upTo(8)), "0 to 8 is 0 to 6 in the old numbers").toEqual(upTo(8));
+  expect(stagesFromNine([6], [7, 8])).toEqual([7, 8]);
+  expect(stagesFromNine(upTo(8), [...upTo(6), 10, 11]), "causes and effects switched off stay off").toEqual([...upTo(6), 10, 11]);
+  expect(stagesFromNine(upTo(7), upTo(8)), "the learner moved up on the older app").toEqual(upTo(10));
+  expect(stagesFromNine(upTo(4), upTo(8)), "or down").toEqual(upTo(4));
+  expect(stagesFromNine(upTo(8), [0]), "a new device takes the account's").toEqual(upTo(11));
+  expect(stagesFromNine(undefined, upTo(8)), "nothing stored").toEqual([]);
+});
+
+test("the card leaves whether a known thing is a pot to Claude, and says of a category about one thing that the sources state nothing", () => {
+  const cells = { both: { t: "", none: true }, anb: { t: "a dog" }, bna: { t: "", none: true }, nei: { t: "", none: true } }, v = { v: "open" };
+  const u = { rel: "con", cells, res: { cells: { both: v, anb: v, bna: v, nei: v }, relOk: false, open: true } } as unknown as AnswerView;
+  const card = cardBody(ix, { ...pair("pot", "metal"), own: true }, u);
+  expect(card).toContain("[in the practice items as: a dog, type Person]");
+  expect(cardBody(ix, pair("pot", "cpc"), u)).toContain("[in the practice items as: a dog, type Person; the sources state nothing on whether it is a cause of this clay pot, so");
 });

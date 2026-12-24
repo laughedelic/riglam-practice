@@ -3,7 +3,7 @@
 import { qPlain, QCELL } from "./debate";
 import { catFacts, termFacts } from "./facts";
 import type { Facts } from "./facts";
-import { categoryOf, classNames, groundsOf, matchFor, noteCats, pairCats, standing } from "./lookup";
+import { aboutOneThing, categoryOf, classNames, groundsOf, matchFor, noteCats, pairCats, standing } from "./lookup";
 import type { Item } from "./data";
 import type { DataIndex } from "./lookup";
 import { termNamed } from "./mentions";
@@ -59,8 +59,8 @@ const verdictOf=(ix: DataIndex, r: { v: string; vague?: readonly string[] }): st
 
 /**
  * The practice-item tag of an example the learner wrote: its name and type, the qualities of the pair its name leaves open, the categories of
- * the pair for which nothing is stated of it (a category about one thing holds only what the sources state), and the grounds the data states,
- * whatever the page's verdict on the cell (a cell already marked wrong has none).
+ * the pair for which nothing is stated of it (a category about one thing holds only what the sources state, and of a thing of one case only
+ * what they state counts; whether another thing is a pot is Claude's to say), and the grounds the data states, whatever the page's verdict on the cell (a cell already marked wrong has none).
  */
 const listedAs=(ix: DataIndex, it: Item, p: PairLike, text: string): string => {
   const cats=noteCats(ix,p), say=(c: string)=>ix.CAT[c]?.phrases?.[0]??"one of the "+(ix.CAT[c]?.labels[0]??c);
@@ -68,7 +68,7 @@ const listedAs=(ix: DataIndex, it: Item, p: PairLike, text: string): string => {
   // shape, material or other detail is not what the learner wrote. The page leaves such a quality to the learner's own words (placeFacts).
   // The item's name is left out: it is what carried the color ("a red apple") and is no use to a tutor that may take only the type.
   if(!matchFor(ix,text,cats,true)) return " [the learner's words are an alias for a practice item, type "+it.t+". Take only that type from it, never its color, shape, material, temperature or other details: judge the learner's own words, and a quality they do not name is open]";
-  const open=cats.filter(c=>it.may?.includes(c)), unstated=cats.filter(c=>!it.may?.includes(c)&&standing(ix,it,c)==="open"), grounds=groundsOf(it,cats);
+  const open=cats.filter(c=>it.may?.includes(c)), unstated=cats.filter(c=>!it.may?.includes(c)&&standing(ix,it,c)==="open"&&(!!it.role||aboutOneThing(ix.CAT[c]))), grounds=groundsOf(it,cats);
   return " [in the practice items as: "+it.n+", type "+it.t+
     (open.length?"; its name leaves open whether it is "+open.map(say).join(" or whether it is "):"")+
     (unstated.length?"; the sources state nothing on whether it is "+unstated.map(say).join(" or whether it is ")+", so the app does not grade it there and neither do you":"")+
