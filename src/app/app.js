@@ -30,7 +30,7 @@ import "./shell/history.js";
 import "./debate/text.js";
 import "./shell/timers.js";
 import { voiceOn } from "../ui/speech";
-import { armVoice } from "./shell/voice.js";
+import { armVoice, watchLocal } from "./shell/voice.js";
 import { refreshPath, startPath } from "./path/index.tsx";
 import { startNews } from "./path/news.tsx";
 import { startPerExercise } from "./practice/per-exercise.ts";
@@ -50,6 +50,9 @@ export function startApp(platform){
   let chal=null; try{ chal=localStorage.getItem(CHALLENGE_ON); }catch(e){}
   state.chalOn=voiceOn(chal,!!platform.preview);
   try{ state.voice.hush=localStorage.getItem("rd-voice-hush")==="1"; }catch(e){}
+  // The voice on this device (a speech model it downloads once) is off until switched on, and then the natural voices are off
+  try{ state.voice.local=localStorage.getItem("rd-voice-local")==="1"; }catch(e){}
+  if(state.voice.local) state.voice.natural=false;
   state.preview=!!platform.preview;
   startPath();
   startPerExercise();                // Blitz, the tutor and voice as the exercise on screen has them
@@ -131,7 +134,9 @@ async function bootSteps(platform){
 // The server's natural voices for reading aloud, when it has them, this device has the key and the Natural voices switch is on (shell/voice.js: the voice list and the reading use them, the device's voice is the fallback)
 async function loadSpeaker(platform){
   try{ state.voice.speaker=platform.speak?await platform.speak():null; }catch(e){ state.voice.speaker=null; }
-  state.voice.remote=state.voice.natural?state.voice.speaker:null;
+  if(!state.voice.onDevice){ try{ state.voice.onDevice=platform.deviceVoice?await platform.deviceVoice():null; }catch(e){ state.voice.onDevice=null; } }
+  state.voice.remote=state.voice.natural?state.voice.speaker:state.voice.local?state.voice.onDevice:null;
+  if(state.voice.local) watchLocal();
   state.voice.remoteUntil=0; state.voice.remoteWhy="";
   armVoice();
 }
@@ -175,7 +180,7 @@ function settle(){
 
 /* ---------- test hook (begin): lets the browser tests in tests/ read internals; inert unless a test defines window.__riglamTest ---------- */
 function exposeTestHook(){
-if(typeof window.__riglamTest==="function") window.__riglamTest({get cur(){return state.cur},get ui(){return state.ui},get tab(){return state.tab},get favs(){return state.favs},get mode(){return state.mode},get view(){return state.view},get coachOpen(){return state.coachOpen},set coachOpen(v){state.coachOpen=v},get optsOpen(){return state.optsOpen},get navGuard(){return state.navGuard},favKey,refOf,render,choose,defParts,setDefLang,get defLang(){return state.defLang},get langs(){return state.langs},get DATA(){return state.DATA},get EX(){return state.EX},get intro(){return state.intro},get stageRun(){return state.stageRun},get exRuns(){return state.exRuns},get stages(){return state.stages},setStages,next,advance,get skips(){return state.skips},set skips(v){state.skips=v},skipPair,isSkipped,hiddenKeys,get POOL(){return state.POOL},nextGenerated,SKIP_DAYS,get quorum(){return state.quorum},get quorumOffered(){return state.quorumOffered},get quorumOptIn(){return state.quorumOptIn},setQuorum,quorumThings,get flags(){return state.flags},flagId,openFlag,saveFlag,removeFlag,setFlagState,aiCase,autoFlags,
+if(typeof window.__riglamTest==="function") window.__riglamTest({get cur(){return state.cur},get voice(){return state.voice},get ui(){return state.ui},get tab(){return state.tab},get favs(){return state.favs},get mode(){return state.mode},get view(){return state.view},get coachOpen(){return state.coachOpen},set coachOpen(v){state.coachOpen=v},get optsOpen(){return state.optsOpen},get navGuard(){return state.navGuard},favKey,refOf,render,choose,defParts,setDefLang,get defLang(){return state.defLang},get langs(){return state.langs},get DATA(){return state.DATA},get EX(){return state.EX},get intro(){return state.intro},get stageRun(){return state.stageRun},get exRuns(){return state.exRuns},get stages(){return state.stages},setStages,next,advance,get skips(){return state.skips},set skips(v){state.skips=v},skipPair,isSkipped,hiddenKeys,get POOL(){return state.POOL},nextGenerated,SKIP_DAYS,get quorum(){return state.quorum},get quorumOffered(){return state.quorumOffered},get quorumOptIn(){return state.quorumOptIn},setQuorum,quorumThings,get flags(){return state.flags},flagId,openFlag,saveFlag,removeFlag,setFlagState,aiCase,autoFlags,
   // a given question (practice/given.ts): made from what is written down, with the learner's stages and terms unless `o` says others, then opened, set aside, resumed, closed
   given:{make:(g,o)=>givenQuestion(state,g,{...givenNow(),...o}),open:openGiven,resume:resumeGiven,close:closeGiven,shown:givenShown,aside:givenAside,line:givenLine},
   // Daily practice (practice/daily.ts): the session under way, whether its question is on screen, how many were done today, and the roadmap stop's action
