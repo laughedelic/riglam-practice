@@ -1,0 +1,28 @@
+{
+  "base": "main",
+  "baseSha": "d89cede5653fae8018bdde6af19bab3217650cf0",
+  "inputs": [
+    "264@be36e130adb5e1e73e2db58b86b87214128c6b2d",
+    "270@41282f08fc5eef04d3be4764b85963fdb63f69f8"
+  ],
+  "branches": [
+    "claude/project-thread-6oh5ra",
+    "claude/project-thread-luxuzm"
+  ],
+  "pulls": [
+    {
+      "number": 264,
+      "branch": "claude/project-thread-6oh5ra",
+      "sha": "be36e130adb5e1e73e2db58b86b87214128c6b2d",
+      "title": "feat: three stages on causes and effects",
+      "news": "Causes and effects: three new stages, 7 to 9, with questions about one thing at a time; the stages on minds are now 10 to 12."
+    },
+    {
+      "number": 270,
+      "branch": "claude/project-thread-luxuzm",
+      "sha": "41282f08fc5eef04d3be4764b85963fdb63f69f8",
+      "title": "feat: voice on this device (Phonon 31m) as an experiment"
+    }
+  ],
+  "skipped": []
+}
