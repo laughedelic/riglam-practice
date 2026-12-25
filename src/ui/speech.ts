@@ -115,7 +115,9 @@ export const readingTimeout = (text: string, rate = 1): number => READ_SLACK + M
 /** A voice of the app's server (src/platform/types.ts, `Speaker`) as `speak` is given it: `key` names the voice (a kept clip is found by it and the text), `clip` makes the audio, `failed` is told why it could not. */
 export interface Remote {
   key: string;
-  clip(text: string, signal: AbortSignal): Promise<Blob>;
+  clip(text: string, signal: AbortSignal, ahead?: boolean): Promise<Blob>;
+  /** the clip of `text`, asked for ahead, is waited for now, until `signal` says that the reading was cut off */
+  hurry?(text: string, signal: AbortSignal): void;
   failed?(why: unknown): void;
 }
 
@@ -268,7 +270,8 @@ function speakOnline(text: string, opts: SpeakOptions, remote: Remote): void {
   if (kept) { CLIPS.delete(id); CLIPS.set(id, kept); play(kept); return; }
   // the clip is already being fetched ahead: this reading waits for that request, as long as it would have for its own
   const ahead = AHEAD.get(id);
-  timer = setTimeout(() => (ahead ? fallBack(new Error("slow")) : ctl.abort(new Error("slow"))), CLIP_WAIT);
+  timer = setTimeout(() => { ctl.abort(new Error("slow")); if (ahead) fallBack(new Error("slow")); }, CLIP_WAIT);
+  if (ahead) remote.hurry?.(text, ctl.signal);
   (ahead ?? remote.clip(text, ctl.signal)).then(
     (blob) => {
       clearTimeout(timer);
@@ -293,7 +296,7 @@ export function prefetchClips(texts: readonly string[], remote: Remote): void {
     if (n++ >= AHEAD_MAX) break;
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(new Error("slow")), AHEAD_WAIT);
-    const fetched = remote.clip(text, ctl.signal).then((blob) => {
+    const fetched = remote.clip(text, ctl.signal, true).then((blob) => {
       if (!(blob instanceof Blob) || !blob.size) throw new Error("no audio");
       keep(id, blob);
       return blob;

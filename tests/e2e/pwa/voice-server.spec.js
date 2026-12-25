@@ -236,3 +236,40 @@ test("and at the stop of a new term, which comes before the question: the pair i
   await expect.poll(() => plays(page)).toBe(playsThen + 1);
   expect(texts()).toHaveLength(had.length);
 });
+
+/* ---------- the voice on this device (src/pwa/phonon.ts): a small speech model, downloaded once; here its download is refused, as offline ---------- */
+test("the voice on this device is an experiment of its own: switching it on switches the natural voices off and lists its voices, and while it cannot be downloaded the device's voice reads", async ({ page }) => {
+  const { google } = await serverVoices(page);
+  await page.route(/huggingface\.co/, (route) => route.abort());
+  await page.addInitScript(() => localStorage.setItem("rd-exp", "1"));
+  await page.goto("/");
+  await ready(page);
+  await openSettings(page);
+  const natural = page.getByRole("switch", { name: "Natural voices", exact: true });
+  const local = page.getByRole("switch", { name: "Voice on this device", exact: true });
+  await expect(natural).toHaveAttribute("aria-checked", "true");
+  await expect(local).toHaveAttribute("aria-checked", "false");
+  await local.click();
+  await expect(local).toHaveAttribute("aria-checked", "true");
+  await expect(natural).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator(".ppage")).toContainText("Could not");   // the download was refused, and Settings says so
+  expect(await page.evaluate(() => [localStorage.getItem("rd-voice-local"), localStorage.getItem("rd-voice-natural")])).toEqual(["1", "0"]);
+  await goTo(page, "Pervasions");
+  await openReadPage(page);
+  await expect(voiceSelect(page).locator("optgroup").first()).toHaveAttribute("label", "Speech model on this device");
+  await expect(voiceSelect(page).locator("option", { hasText: "Easton" })).toHaveCount(1);
+  await expect(voiceSelect(page).locator("option", { hasText: "Charon" })).toHaveCount(0);
+  await voiceSelect(page).selectOption("server:bXwrkHhURL1VFJdG");   // Hadley; choosing // reads the sample
+  await expect.poll(async () => (await said(page)).length).toBe(1);   // the model is not there: the device's voice read the sample
+  expect(await page.evaluate(() => localStorage.getItem("rd-voice-name"))).toMatch(/^server:/);
+  expect(google.calls).toHaveLength(0);
+  await page.keyboard.press("Escape");
+  await openSettings(page);
+  await natural.click();   // and the other way round
+  await expect(natural).toHaveAttribute("aria-checked", "true");
+  await expect(local).toHaveAttribute("aria-checked", "false");
+  expect(await page.evaluate(() => localStorage.getItem("rd-voice-name"))).toBe("");   // that voice is not one of these: the default again
+  await goTo(page, "Pervasions");
+  await openReadPage(page);
+  await expect(voiceSelect(page)).toHaveValue("server:charon");
+});

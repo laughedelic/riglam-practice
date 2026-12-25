@@ -680,7 +680,13 @@ export interface VoiceState {
   natural: boolean;
   /** the natural voices the platform offers (platform.speak: the server has them and this device has the Magic Key), whether or not the switch is on */
   speaker: Speaker | null;
-  /** the natural voices in use: `speaker` while `natural` is on, else null (the device's own voice reads) */
+  /** the Voice on this device switch of Experiments (`rd-voice-local`): off unless switched on; it and `natural` are never both on */
+  local: boolean;
+  /** the voices of the small speech model on this device (platform.deviceVoice), whether or not the switch is on */
+  onDevice: Speaker | null;
+  /** Settings follows how far `onDevice` got (its download), once it was switched on */
+  localWatched: boolean;
+  /** the voices in use: `speaker` while `natural` is on, `onDevice` while `local` is on, else null (the device's own voice reads) */
   remote: Speaker | null;
   /** the server's voice is not asked before this time (ms): its limit for the day was used up, or it failed lately, and the device's voice reads meanwhile */
   remoteUntil: number;
