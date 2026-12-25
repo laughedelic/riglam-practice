@@ -243,12 +243,18 @@ export function TutorNote({ c, text, where, flag }: { c: CellId; text: string; w
 }
 // the tutor's explanation without its lines on the cases (those are on the cases' rows)
 const CELL_LN = /^[-•*\s]*(?:\*\*)?(?:both|a not b|b not a|neither|q[1-4])(?:\*\*)?\s*:/i;
+const lineKey = (s: string) => s.replace(/^[-•*\s]+/, "").replace(/[*"“”‘’']/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+/** Find an instance: the labels of the categories Claude settled, whose lines are on their rows (path/instance.tsx). */
+function onRows(): string[] {
+  const ir = u0().ir as { rows?: { label: string; by?: string }[] } | null | undefined;
+  return u0().inst && ir && ir.rows ? ir.rows.filter((r) => r.by === "claude").map((r) => lineKey(r.label) + ":") : [];
+}
 function WhyText() {
   const t = latestExplain(); if (!t || !t.content) return null;
-  const w = "i" + (u0().chat || []).indexOf(t);
+  const w = "i" + (u0().chat || []).indexOf(t), rows = onRows();
   const seen = new Set<string>(), out: ComponentChildren[] = [];
   String(t.content).split("\n").forEach((ln0: string, i: number) => {
-    if (!ln0.trim() || CELL_LN.test(ln0.trim()) || parseFactLine(ln0)) return;
+    if (!ln0.trim() || CELL_LN.test(ln0.trim()) || parseFactLine(ln0) || rows.some((k) => lineKey(ln0).startsWith(k))) return;
     const ln = ln0.replace(/^[-•*\s]+/, "").replace(/\*\*/g, "").replace(VERDICT_RE, "").trim(); if (!ln) return;
     const m = ln.match(/^([A-Za-z][A-Za-z0-9 ,'’-]{0,28}):\s+(.*)$/), w = "pw" + i;
     out.push(<p class="whyt">{m ? <><b>{m[1]}:</b> <TermText text={m[2]} where={w} seen={seen} /></> : <TermText text={ln} where={w} seen={seen} />}</p>, <DefCard where={w} />);
@@ -260,17 +266,17 @@ function WhyText() {
 const aboutClaude = () => { if (!state.sessOpen) toggleSess(true); openPage("tutor"); };
 /**
  * The row of the tutor under a result. Not asked yet: Explain, a choice beside the line (wait.tsx; `offer` is what it says, else Check & explain with `unc` open
- * examples, or Explain). While Claude works the wait is the stop over the station (wait.tsx), so the row comes in with the first words of the explanation (or
+ * examples, or Explain; `asks` is the line beside it then). While Claude works the wait is the stop over the station (wait.tsx), so the row comes in with the first words of the explanation (or
  * at once, open, for Quorum's panel). Then Explanation, by Claude: open, the explanation, Quorum's panel, and a follow-up, or (with `again`, a verdict still
  * open after it) Explain again.
  */
-export function WhyRow({ unc = 0, again = false, offer }: { unc?: number; again?: boolean; offer?: string }) {
+export function WhyRow({ unc = 0, again = false, offer, asks }: { unc?: number; again?: boolean; offer?: string; asks?: string }) {
   const u = u0();
   if (!canAsk() && !u.chat && !u.chatErr && !needsKey()) return null;
   const open = !!u.pwhy, t = latestExplain(), writing = !!u.ctl, q = quorumShown();
   if (!u.explained && !writing && !u.chatErr) return <ExplainChoice name={offer || (unc ? "Check & explain" : "Explain")} />;
   if (writing && !(t && t.content) && !(u.quorum && u.quorum.busy)) return null;
-  const sub = u.explained || writing ? "by Claude" : needsKey() ? "needs the Magic Key" : unc ? "check the open " + (unc === 1 ? "example" : "examples") + " and explain" : "ask Claude to explain";
+  const sub = u.explained || writing ? "by Claude" : needsKey() ? "needs the Magic Key" : asks || (unc ? "check the open " + (unc === 1 ? "example" : "examples") + " and explain" : "ask Claude to explain");
   const act = () => { if (!u.explained && !u.ctl) { askTutor(); return; } u.pwhy = !u.pwhy; render(); };
   return <>
   <Sx cls="walked">

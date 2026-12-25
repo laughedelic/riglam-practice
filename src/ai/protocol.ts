@@ -129,7 +129,8 @@ export const LIMITS = {
   turns: 40,
   /** all turns together, in characters */
   chars: 60_000,
-  cats: 2,
+  /** the categories whose fine points the server adds: a pair's two, or the one to three of a set of Find an instance */
+  cats: 3,
   /** examples one explain request may name, and the characters of each */
   examples: 8,
   exampleChars: 200,
