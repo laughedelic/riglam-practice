@@ -40,14 +40,15 @@ export const DRAWN = ["confirmed", "textbook"] as const;
  * consciousness, 6 the course's words (things named or glossed by them), 7 one step, 8 two steps, 9 more. Each goes to the stage that opens
  * what it needs, never an earlier one.
  */
-const EXPORT_STAGE: Readonly<Record<number, number>> = { 1: 0, 2: 2, 3: 3, 4: 5, 5: 6, 6: 8, 7: 10, 8: 11, 9: 12 };
+const EXPORT_STAGE: Readonly<Record<number, number>> = { 1: 0, 2: 2, 3: 3, 4: 5, 5: 6, 6: 11, 7: 13, 8: 14, 9: 15 };
 
 /**
  * A reference example's stage: its own (format 3, `EXPORT_STAGE`), else its level's: the examples are the course's, so a plain one (level 1)
- * waits for the course words (stage 8) and each level after it is a step of depth.
+ * waits for the course words (`PLAIN_STAGE`) and each level after it is a step of depth.
  */
+const PLAIN_STAGE = 11;
 export const exampleStage = (ex: Pick<Example, "lv" | "st">): number =>
-  typeof ex.st === "number" && EXPORT_STAGE[ex.st] !== undefined ? EXPORT_STAGE[ex.st] : ex.lv <= 1 ? 8 : Math.min(MAX_STAGE, ex.lv + LADDER_TOP - 1);
+  typeof ex.st === "number" && EXPORT_STAGE[ex.st] !== undefined ? EXPORT_STAGE[ex.st] : ex.lv <= 1 ? PLAIN_STAGE : Math.min(MAX_STAGE, ex.lv + LADDER_TOP - 1);
 
 /** Whether an example may be drawn for a learner with these stages on: confirmed or textbook, of a stage that is on. */
 export function drawable(ex: Pick<Example, "cf" | "lv" | "st">, on: Stages): boolean {

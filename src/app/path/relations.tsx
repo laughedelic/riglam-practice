@@ -12,7 +12,7 @@ import { choose, explainParts, fillable, learnedThing, nextFwd } from "../practi
 import { render } from "../shell/render.js";
 import { CELL_NAME } from "../../ai-shared/prompts.ts";
 import type { CellId, RelKey } from "../../ai-shared/relations.ts";
-import { grade } from "../../domain/grading.ts";
+import { grade, refGround } from "../../domain/grading.ts";
 import type { GradeResult } from "../../domain/types.ts";
 import type { DataIndex } from "../../ai-shared/lookup.ts";
 import type { ScanPlan, Verdict3 } from "./scan.tsx";
@@ -79,7 +79,8 @@ export function Row({ c, rel }: { c: CellId; rel: RelKey }) {
   // past Detailed a case's reference example is not named, only said to be there (src/domain/grading.ts, GradeOptions)
   const tnote: string | undefined = (explainParts().cells as Record<string, string>)[c], key = (p.ex && p.ex[c]) || "", named = !r.noRefs;
   const ans = out ? <span class="ans2 nil">not asked by {u.find ? "the relation" : "your relation"}</span> : t ? <span class={"ans2" + (m === "no" ? " no" : "")}>{t}</span> : <span class="ans2 nil">{x.none ? "nothing exists" : "left empty"}</span>;
-  const note = out ? <>you left this case out{key ? (named ? <>; for example <span class="fix">{key}</span></> : ", but there is an example") : null}</>
+  const ground = out && key && named ? refGround(state as unknown as DataIndex, p, key) : "";
+  const note = out ? <>you left this case out{key ? (named ? <>; for example <span class="fix">{key}</span>{ground ? ". " + ground + "." : null}</> : ", but there is an example") : null}</>
     : open ? <><b>Unchecked.</b>{key && named ? <> Reference example: <span class="fix">{key}</span></> : null}</>
     : <><b>{cr.msg[0]}</b>{cr.msg[2] ? <i>{cr.msg[2]}</i> : null}{markNames(isa(cr.msg[1] || ""), p)}</>;
   return <St d={<D cls={"sub " + (busy ? "pthink" : m)} />} cls={"sb exr" + (tnote ? " tut" : "")}>

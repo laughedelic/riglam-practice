@@ -2,7 +2,7 @@
 // from the top bar, the practice options as a sheet, and the question before a skip.
 // The other exercises on the Path are in path-exercises.spec.js; what they do is their own specs'.
 import { test, expect } from "../../support/test.js";
-import { exerciseAtRest, isPhone, overflow } from "../../support/page.js";
+import { exerciseAtRest, isPhone, overflow, withoutCauses } from "../../support/page.js";
 import { withCourse } from "../../support/data-key.js";
 
 const savedAnswers = (page) => page.evaluate(async () => (await (await window.__riglam.platform.db()).collection("answers").get()).size);
@@ -521,6 +521,7 @@ const FACTS = [
   "Relation: they overlap."
 ].join("\n");
 async function factsServer(page) {
+  await withoutCauses(page);
   await page.route("**/api/health", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, tutor: "on" }) }));
   await page.route("**/api/tutor", (route) => route.fulfill({ status: 200, contentType: "text/event-stream", body: sse({ type: "delta", text: FACTS }, { type: "done", truncated: false }) }));
 }

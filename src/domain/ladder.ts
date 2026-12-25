@@ -3,7 +3,7 @@
 // these steps instead of the tutor's own, so a proof that goes up the chain says every step and an exclusion names both
 // classes. Pure functions of the data, like the grading, which places a listed example by the same data.
 import type { Cat, Item } from "../ai-shared/data";
-import { matchItem, pairCats, upChain } from "../ai-shared/lookup";
+import { matchFor, pairCats, upChain } from "../ai-shared/lookup";
 import type { DataIndex } from "../ai-shared/lookup";
 import type { PairLike } from "../ai-shared/relations";
 import { FEATURE, inUniverse } from "./universe";
@@ -105,7 +105,7 @@ export function classSays(ix: DataIndex, cls: string, cat: Cat): "yes" | "no" | 
 export function listedItem(ix: DataIndex, p: PairLike, example: string, exactOnly?: boolean): Item | null {
   const [ca, cb] = pairCats(ix, p);
   if (!ca || !cb) return null;
-  const it = matchItem(ix, example, exactOnly ?? (FEATURE.has(ca) || FEATURE.has(cb)));
+  const it = matchFor(ix, example, [ca, cb], exactOnly ?? (FEATURE.has(ca) || FEATURE.has(cb)));
   return it && inUniverse(ix, it, ca, cb) ? it : null;
 }
 

@@ -1,9 +1,9 @@
 // A stage coming in, as a station of its own between a result and the next question (practice/stage-offer.ts, takeStageUp): which stage it is and what
-// it introduces. "New stage" with the stage it comes from, then the stage as the title ("Stage 3 reached"), the nine stages of course terms as a row of rings (the progression
+// it introduces. "New stage" with the stage it comes from, then the stage as the title ("Stage 3 reached"), the ladder's stages of course terms as a row of rings (the progression
 // ring of each stage: a segment for each of its new terms, colored by the last answer on it; a tap on a ring shows its terms in a tooltip), and two parts, each a small stop
 // on the line: Topics, what the stage introduces with the new terms it brings, and Progression, what the stages are. The first time that is said in a few short
 // lines (stage 1 says that the course terms start there); in a later upgrade it is one line, with the rest folded under "How the stages work", the Progression
-// page's words (path/progress.tsx, HowStages). Both say when a stage opens a group of three, and stage 9 that it is the last, with the depth after it on the
+// page's words (path/progress.tsx, HowStages). Both say when a stage opens a group of three, and the ladder's last stage that it is the last, with the depth after it on the
 // Progression page. The learner may stay on the stage they are on a while longer (and take that back), or choose the stages themselves on that page.
 // The stages carry no names here, only numbers. Drawn like the stop of a course term (path/stop.tsx): paper and ink, not a question's gold.
 import type { ComponentChildren } from "preact";
@@ -71,9 +71,9 @@ export function stageUpScreen(title: string): { cls: string; node: ComponentChil
   const after = stopAfterStage();     // the first term of the stage comes at once, as a stop: the station says so
   const mix = "The earlier stages stay in the mix.";
   const page = <button type="button" class="plnk" onClick={openDifficulty}>Progression page</button>;
-  const start = n === 1 ? "Stage 0 was everyday things only. The Dudra terms start here: nine stages of them, in three groups of three."
+  const start = n === 1 ? "Stage 0 was everyday things only. The Dudra terms start here: twelve stages of them, in four groups of three."
     : "Each stage adds a new kind of thing to ask about, from everyday things toward abstract ideas.";
-  const group = info && info.group && n > 1 ? "Stage " + n + " begins the " + (n < 7 ? "second" : "third") + " group of three: " + info.group.charAt(0).toLowerCase() + info.group.slice(1) + "." : "";
+  const group = info && info.group && n > 1 ? "Stage " + n + " begins the " + (n < 7 ? "second" : n < 10 ? "third" : "fourth") + " group of three: " + info.group.charAt(0).toLowerCase() + info.group.slice(1) + "." : "";
   const pace = <>New terms come one at a time, each with its definition first, at a {PACE_NAME[state.pace] || "steady"} pace (set it on the {page}).</>;
   const last = n === LADDER_TOP ? <>This is the last stage. Chains of reasoning come after it, as a difficulty of their own: Depth, on the {page}.</> : null;
   const opts = <p class="tup-note">The stages follow your answers. To choose them yourself, switch Natural progression off on the <button type="button" class="plnk" onClick={openStages}>Progression page</button>.</p>;
