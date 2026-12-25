@@ -2,8 +2,10 @@
 // is a dialog over the exercise, and Review and Settings are pages of their own.
 import { expect } from "@playwright/test";
 import { REL } from "../../src/ai-shared/relations.ts";
+import { LADDER, LADDER_TOP, STAGES } from "../../src/domain/stages.ts";
 
 const CELLS = ["both", "anb", "bna", "nei"];
+const CAUSES = [7, 8, 9];   // the stages of causes and effects
 
 /** The choices of the exercise on screen (the five relations in Relations). */
 export const relOptions = (page) => page.locator("#path .chs .crow").filter({ visible: true });
@@ -82,6 +84,12 @@ export const explainChoice = (page) => page.locator(".cwex .crow").filter({ hasT
 
 export const isPhone = (testInfo) => testInfo.project.name === "pwa-phone";
 export const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+/** Before the page is opened: the pairs come from every stage but those of causes and effects, so none has a category about one thing ("causes of this clay
+ *  pot"). Such a category holds only what the sources state, so a line that stands in for Claude's settles no example there (src/domain/verdict.ts), and a
+ *  spec about what such a line settles would fail whenever the random draw gave it one. */
+export const withoutCauses = (page) => page.addInitScript((v) => { for (const k in v) if (localStorage.getItem(k) === null) localStorage.setItem(k, v[k]); }, {
+  "rd-stages": STAGES.map((s) => s.n).filter((n) => n <= LADDER_TOP && !CAUSES.includes(n)).join(","), "rd-ladder": String(LADDER), "rd-stages-kept": "1",
+});
 /** Sets the stages the page reads at its next start, as a device would have them before it kept a progress document: in localStorage, with the
  *  document removed, since the page takes the document's stages over its own (src/app/practice/progress.ts). */
 export const setStoredStages = (page, v) => page.evaluate(async (x) => {
