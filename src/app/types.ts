@@ -122,7 +122,7 @@ export interface CategoriesDoc {
   thing: string;
   /** a reference example's level, 1 to 4; 1 for a practice item, a plain thing */
   level: number;
-  /** the thing's stage on the learning ladder, 1 to 9; absent in answers from before the stages */
+  /** the thing's stage on the learning ladder as it was numbered when the answer was given; absent in answers from before the stages */
   stage?: number;
   /** every category offered, whether the thing is in it, and what the learner said */
   rows: { cat: string; yes: boolean; said: boolean }[];
@@ -249,8 +249,12 @@ export interface FlagDoc {
 
 /** collection `progress`, the one document `learner`: how far the learner has come, the same on every device signed in to one account (practice/progress.ts). No `at`, on purpose: see there. */
 export interface ProgressDoc {
-  /** the stages on (`rd-stages`) */
+  /** the stages on, numbered on the ladder of nine (src/domain/stages.ts, toNineStages), for an app from before causes and effects were stages 7 to 9; `ladderStages` is what this app reads */
   stages: number[];
+  /** 2 (src/domain/stages.ts, LADDER): the copy was written with `ladderStages`; absent in one an app from before wrote, whose `stages` are renumbered when it is read (`fromNineStages`) */
+  ladder?: number;
+  /** the stages on (`rd-stages`), as this ladder numbers them */
+  ladderStages?: number[];
   /** the course terms met at their stops (`rd-terms`) */
   terms: Intro;
   /** the step of the negation track (`rd-negation`) */

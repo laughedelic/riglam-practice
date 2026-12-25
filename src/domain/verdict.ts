@@ -1,7 +1,7 @@
 // Claude's verdicts on examples the page could not classify. The tutor answers an "explain" request with one line per
 // cell, ending in "=> yes", "=> no" or "=> unsure"; the lines are read here and settle the cells still marked "cmp".
 import { QCELL } from "../ai-shared/debate";
-import { matchItem, pairCats } from "../ai-shared/lookup";
+import { aboutOneThing, matchFor, pairCats } from "../ai-shared/lookup";
 import type { DataIndex } from "../ai-shared/lookup";
 import { CELLS, REL, negSides, refOf } from "../ai-shared/relations";
 import type { CellId, PairLike, RelKey } from "../ai-shared/relations";
@@ -115,7 +115,7 @@ export function placeFacts(f: FactLine, d?: NoteData): { cats: readonly [string 
   // tutor's, even when both phenomena are categories
   if (!d || d.p.own || d.p.carried) return { cats: [null, null], cls: "", answers: [f.a.answer, f.b.answer], clash: [false, false], open: [f.a.open ? plain(f.a.say) || "its name does not say" : "", f.b.open ? plain(f.b.say) || "its name does not say" : ""] };
   const cats = pairCats(d.ix, d.p), neg = negSides(d.p);
-  const named = cats[0] && cats[1] ? matchItem(d.ix, f.example, FEATURE.has(cats[0]) || FEATURE.has(cats[1])) : null;
+  const named = cats[0] && cats[1] ? matchFor(d.ix, f.example, cats, FEATURE.has(cats[0]) || FEATURE.has(cats[1])) : null;
   const vg = named && cats[0] && cats[1] ? vagueVerdict(d.ix, named, f.example, [cats[0], cats[1]], f.cell, d.p.neg) : null;
   if (named && vg) {
     const side = (k: 0 | 1): Answer => (vg.open[k] ? "unsure" : named.c.includes(cats[k]!) !== neg[k] ? "yes" : "no");
@@ -126,6 +126,8 @@ export function placeFacts(f: FactLine, d?: NoteData): { cats: readonly [string 
   const on = (cid: string | null, s: Side, not: boolean): { answer: Answer; clash: boolean } => {
     const it = cid && any ? (FEATURE.has(cid) ? listedItem(d.ix, d.p, f.example, true) : any) : null;
     if (it && cid) return { answer: it.c.includes(cid) !== not ? "yes" : "no", clash: false };
+    // a category about one thing ("causes of this clay pot") holds only what the sources state: of anything else only its class can say no (a permanent thing is no cause), else it stays open
+    if (cid && aboutOneThing(d.ix.CAT[cid])) { const by = cls ? classSays(d.ix, cls, d.ix.CAT[cid]) : null; return { answer: by ? ((by === "yes") !== not ? "yes" : "no") : "unsure", clash: false }; }
     const says = cid && cls && s.answer !== "unsure" ? classSays(d.ix, cls, d.ix.CAT[cid]) : null;
     return says && s.answer !== ((says === "yes") !== not ? "yes" : "no") ? { answer: "unsure", clash: true } : { answer: s.answer, clash: false };
   };
@@ -182,11 +184,12 @@ export const factNote = (f: FactLine, accepted: boolean, terms: Terms, d?: NoteD
 
 /**
  * The verdicts in the tutor's text, one per cell, in the order the cells first appear. A line with the two facts gives the verdict its facts give (with the term data, as `placeFacts` settles them);
- * otherwise a line of the form `<cell>: <example> => yes|no|unsure` does. A cell the text has more than one line for (the tutor wrote a line and then corrected it)
+ * otherwise a line of the form `<cell>: <example> => yes|no|unsure` does (unsure, with the term data, for a pair with a category about one thing). A cell the text has more than one line for (the tutor wrote a line and then corrected it)
  * takes the last, which is the one the note shows. Other lines are ignored, also when bulleted or in bold.
  */
 export function parseVerdicts(text: string | null | undefined, d?: NoteData): CellVerdict[] {
   const out = new Map<CellId, CellVerdict>();
+  const aboutOne = !!d && !d.p.own && !d.p.carried && pairCats(d.ix, d.p).some((c) => !!c && aboutOneThing(d.ix.CAT[c]));
   for (const ln of (text || "").split("\n")) {
     const f = parseFactLine(ln);
     if (f) {
@@ -197,7 +200,8 @@ export function parseVerdicts(text: string | null | undefined, d?: NoteData): Ce
     const m = ln.replace(/^[-•*\s]+/, "").replace(/\*\*/g, "").match(/^(both|a not b|b not a|neither|q[1-4])\s*:\s*(.*?)\s*=>\s*(yes|no|unsure)\W*$/i);
     if (!m) continue;
     const cell = NAME_CELL[m[1].toLowerCase()];
-    out.set(cell, { cell, answer: m[3].toLowerCase() as Answer });
+    // such a line gives no side's ground: where a category of the pair is about one thing, which holds only what the sources state, it settles nothing
+    out.set(cell, { cell, answer: aboutOne ? "unsure" : (m[3].toLowerCase() as Answer) });
   }
   return [...out.values()];
 }

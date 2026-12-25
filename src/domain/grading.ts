@@ -4,7 +4,7 @@
 // verifies them, see verdict.ts; an item whose name leaves the cell's quality open is "cmp" for good, vague.ts).
 import type { DebateAnswer } from "../ai-shared/card";
 import { QCELL } from "../ai-shared/debate";
-import { matchItem, pairCats, sameNames } from "../ai-shared/lookup";
+import { groundsOf, matchFor, matchItem, pairCats, sameNames } from "../ai-shared/lookup";
 import type { DataIndex } from "../ai-shared/lookup";
 import { CELLS, NEG_CELL, REL, refOf } from "../ai-shared/relations";
 import type { CellId, PairLike, RelKey } from "../ai-shared/relations";
@@ -52,7 +52,7 @@ export function judgeText(ix: DataIndex, p: PairLike, c: CellId, t: string, cats
   const [ca, cb] = cats || pairCats(ix, p);
   if (!ca || !cb) return null;
   const feat = FEATURE.has(ca) || FEATURE.has(cb);
-  const it = matchItem(ix, t, feat);
+  const it = matchFor(ix, t, [ca, cb], feat);
   if (!it) return null;
   const vague = vagueVerdict(ix, it, t, [ca, cb], c, p.neg);
   if (vague) return vague.v === "cmp" ? { v: "cmp", msg: vague.msg, open: [ca, cb].filter((_, k) => vague.open[k]) } : { v: "bad", msg: vague.msg };
@@ -61,15 +61,18 @@ export function judgeText(ix: DataIndex, p: PairLike, c: CellId, t: string, cats
   const to = [ca, cb].flatMap((id) => ix.CAT[id]?.term ?? []);           // the line goes on up to the pair's terms
   const where = p.neg ? NEG_CELL[p.neg][plain] : plain;
   const nm = cap(t.trim().replace(/[.!]+$/, ""));
+  // where the data states the ground of the thing for these categories (a thing of a case of cause and effect), that is the line, not its class
+  const ground = groundsOf(it, [ca, cb]).join(" "), line = ground || termLine(ix, it.t, to) + ".";
   if (where === c) {
     if (it.ne && p.neg) return { v: "ok", msg: ["Right. ", nm + " does not exist, and a “non-” term takes in what does not exist."] };
     if (it.ne) {
       const ref = p.ex && p.ex[c], better = ref && !(matchItem(ix, ref) || { ne: false }).ne;
       return { v: "ok", msg: ["Right. ", nm + " does not exist, and a non-existent counts as neither." + (better ? " An existent such as " + ref + " is the better example when there is one." : "")] };
     }
-    return { v: "ok", msg: ["Right. ", nm + ": " + termLine(ix, it.t, to) + "."] };
+    return { v: "ok", msg: ["Right. ", nm + ": " + line] };
   }
-  return { v: "bad", msg: ["Belongs elsewhere. ", nm + " is " + { both: "both", anb: "A but not B", bna: "B but not A", nei: "neither" }[where] + " (" + termLine(ix, it.t, to) + ")."] };
+  const is = nm + " is " + { both: "both", anb: "A but not B", bna: "B but not A", nei: "neither" }[where];
+  return { v: "bad", msg: ["Belongs elsewhere. ", ground ? is + ". " + ground : is + " (" + termLine(ix, it.t, to) + ")."] };
 }
 
 /**
@@ -79,6 +82,16 @@ export function judgeText(ix: DataIndex, p: PairLike, c: CellId, t: string, cats
 export interface GradeOptions { refs?: boolean }
 /** The message of a case whose reference example is not named (GradeOptions). */
 const THERE_IS = "There is an example.";
+
+/** The ground the sources state for a reference example that is a thing of a case of cause and effect (`Item.why`: "The potter shaped this clay pot: ..."), without its last period; "" for any other. */
+export function refGround(ix: DataIndex, p: PairLike, key: string | null | undefined): string {
+  const [ca, cb] = pairCats(ix, p);
+  if (!key || !ca || !cb) return "";
+  const it = matchFor(ix, key, [ca, cb], true);
+  return it?.role ? groundsOf(it, [ca, cb]).join(" ").replace(/\.$/, "") : "";
+}
+/** A reference example as a check names it where the learner gave none for its case: with its ground, where the sources state one (`refGround`). */
+const refSaid = (ix: DataIndex, p: PairLike, key: string): string => { const g = refGround(ix, p, key); return g ? key + ". " + g : key; };
 
 /** Checks a practice answer: the relation chosen, then each cell (emptiness, or the example written in it). */
 export function grade(ix: DataIndex, p: PairLike, u: PracticeAnswer, o: GradeOptions = {}): GradeResult {
@@ -91,7 +104,7 @@ export function grade(ix: DataIndex, p: PairLike, u: PracticeAnswer, o: GradeOpt
     const none = emptyCells.includes(c) || u.cells[c].none, t = (u.cells[c].t || "").trim();
     let v: string, msg: string[], kind: CellResult["kind"] = "occ", open: string[] | undefined;
     if (none) {
-      if (key) { v = "bad"; msg = ["Counter-example: ", refs ? key : "there is one."]; } else { v = "ok"; msg = ["Right, empty. ", why]; }
+      if (key) { v = "bad"; msg = ["Counter-example: ", refs ? refSaid(ix, p, key) : "there is one."]; } else { v = "ok"; msg = ["Right, empty. ", why]; }
     } else if (t) {
       if (!key) { v = "bad"; msg = ["Nothing can go here. ", why]; }
       else {
@@ -99,7 +112,7 @@ export function grade(ix: DataIndex, p: PairLike, u: PracticeAnswer, o: GradeOpt
         const j = judgeText(ix, p, c, t);
         if (j) { v = j.v; msg = j.msg; if (j.v === "bad") msg[1] += " Example: " + key + "."; open = j.open; } else { v = "cmp"; msg = ["Not checked. ", refs ? "Reference: " + key + "." : ""]; }
       }
-    } else if (key) { v = "bad"; msg = refs ? ["Missing. For example: ", key] : ["Missing. ", THERE_IS]; } else { v = "ok"; msg = ["Right, empty. ", why]; }
+    } else if (key) { v = "bad"; msg = refs ? ["Missing. For example: ", refSaid(ix, p, key)] : ["Missing. ", THERE_IS]; } else { v = "ok"; msg = ["Right, empty. ", why]; }
     cells[c] = open ? { v, msg, kind, uns: true, vague: open } : { v, msg, kind };
   }
   return summarize({ relOk: u.rel === p.relation && !u.late, cells, ...(refs ? {} : { noRefs: true }) });
@@ -125,19 +138,19 @@ export function gradeDebate(ix: DataIndex, p: PairLike, u: DebateInput, o: Grade
     const a = u.ans[i], ref = refOf(p, c), has = !!ref, why = (p.why && p.why[c]) || "", t = (a.text || "").trim();
     let v: string, msg: string[], kind: CellResult["kind"] = "occ", dok = false, open: string[] | undefined;
     if (a.say === "accept") {
-      if (!has) { v = "ok"; msg = ["Right. ", why]; dok = true; } else { v = "bad"; msg = ["Counter-example: ", refs ? ref as string : "there is one."]; }
+      if (!has) { v = "ok"; msg = ["Right. ", why]; dok = true; } else { v = "bad"; msg = ["Counter-example: ", refs ? refSaid(ix, p, ref as string) : "there is one."]; }
     } else if (a.say === "why") {
       if (!has) { v = "bad"; msg = ["Nothing can be posited. ", why]; }
       else {
         dok = true; kind = "ex";
-        if (!t) { v = "bad"; msg = [a.timeout ? "Time ran out. " : "No example. ", refs ? "For example: " + ref + "." : ""]; }
+        if (!t) { v = "bad"; msg = [a.timeout ? "Time ran out. " : "No example. ", refs ? "For example: " + refSaid(ix, p, ref as string) + "." : ""]; }
         else {
           const j = judgeText(ix, p, c, t, [p.catA, p.catB]);
           if (j) { v = j.v; msg = j.msg.slice(); if (v === "bad") msg[1] += " Example: " + ref + "."; open = j.open; }
           else { v = "cmp"; msg = ["Not checked. ", refs ? "Reference: " + ref + "." : ""]; }
         }
       }
-    } else { v = "bad"; msg = ["Time ran out. ", has ? (refs ? "For example: " + ref + "." : THERE_IS) : why]; }
+    } else { v = "bad"; msg = ["Time ran out. ", has ? (refs ? "For example: " + refSaid(ix, p, ref as string) + "." : THERE_IS) : why]; }
     cells[c] = open ? { v, msg, kind, uns: true, vague: open } : { v, msg, kind }; dec[c] = dok;
   });
   return summarize({ relOk: u.rel === p.relation && !u.late, cells, dec, implied: deriveRel(u.ans), ...(refs ? {} : { noRefs: true }) });
