@@ -1341,7 +1341,7 @@ test("the draws lean to the open terms: the highest stage's share goes to them, 
   }
   expect(placed).toBeGreaterThan(30);
   expect(color / placed, "Categories: the things of the highest stage ask about Color").toBeGreaterThan(0.9);
-});
+}, 15_000); // 1,800 draws on the open data: two seconds here, over five on a busy machine
 
 test("a new exercise starts with review: a quarter of its questions new at the highest stage until its first run of five right, then half", () => {
   expect(newShare(undefined)).toBe(START_SHARE);
