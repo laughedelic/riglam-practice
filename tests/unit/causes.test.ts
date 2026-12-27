@@ -35,6 +35,8 @@ const STATED: Record<string, "con" | "3" | "4"> = {
   "cpc|cpe": "con", "cpc|ft": "3", "cpe|ft": "3", "cpc|pot": "4", "cpe|pot": "4",
   "dcp|icp": "con", "dcs|ics": "con", "def|ief": "con", "cpc|dcp": "3", "cpc|icp": "3", "cpc|scp": "3", "ccp|cpc": "3", "ict|tree": "4",
   "ccp|scp": "con", "ccb|scb": "con", "ccs|scs": "con", "ccf|scf": "con", "dcp|scp": "4", "icp|scp": "4", "ccp|dcp": "4", "ccp|icp": "4",
+  // with a topic from before causes and effects: each of the four cells has a thing the sources name (the clay, the potter, the shards, seeing the pot)
+  "cpc|form": "4", "cpc|extf": "4", "cpe|form": "4", "cpe|extf": "4", "dcp|form": "4", "dcp|extf": "4", "ccp|form": "4", "ccp|extf": "4",
 };
 
 test("the categories about one thing: everyday in kind, said by a phrase, paired only where the sources state a relation, each with the stop of the term it applies", () => {
@@ -57,7 +59,7 @@ test("the categories about one thing: everyday in kind, said by a phrase, paired
   expect(new Set(ABOUT.map((c) => c.stop).filter(Boolean))).toEqual(new Set(["ft:Cause", "ft:Effect", "of:Direct cause", "of:Indirect cause", "of:Direct effect", "of:Indirect effect", "of:Substantial cause", "of:Cooperative condition"]));
 });
 
-test("the pool asks the 21 pairs the sources settle, with the relation they state, and no other pair of such a category", () => {
+test("the pool asks the 29 pairs the sources settle, with the relation they state, and no other pair of such a category", () => {
   const about = pool.filter((e) => e.a !== e.b && (ix.CAT[e.a].listed || ix.CAT[e.b].listed));
   expect(Object.fromEntries(about.map((e) => [pairKey(e), e.r]))).toEqual(STATED);
   for (const e of about) {
@@ -69,9 +71,10 @@ test("the pool asks the 21 pairs the sources settle, with the relation they stat
     // and nothing whose standing in either category is open
     for (const c of CELLS) for (const it of cells[c]) expect(leavesOpen(ix, it, e.a, e.b), `${pairKey(e)}: ${it.n}`).toBe(false);
   }
-  // a pair the sources do not state is not asked: the direct causes of the clay pot against the causes of the smoke, or against forms
+  // a pair the sources do not state is not asked: the direct causes of the clay pot against the causes of the smoke, or its indirect or substantial
+  // causes against forms (all the sources name are forms, and none says that nothing else can be one)
   expect(judgeable(ix, "dcp", "dcs")).toBe(false);
-  expect(judgeable(ix, "dcp", "form")).toBe(false);
+  for (const c of ["icp", "scp"]) for (const f of ["form", "extf"]) expect(judgeable(ix, c, f), `${c}|${f}`).toBe(false);
   expect(judgeable(ix, "cpc", "ft")).toBe(true);
   expect(judgeable(ix, "sct", "ft"), "the table's wood: no pair at all").toBe(false);
   // the wording of the clay pot's own pair, and the relation read from its cells
@@ -183,6 +186,24 @@ test("Relations: an example is graded where the sources state it, with their gro
   expect(pairGraded(ix, ["dcp", "icp"], true, [label("dcp"), label("icp")])).toEqual([{ cat: "of:Direct cause", ok: true }, { cat: "of:Indirect cause", ok: true }]);
   expect(pairGraded(ix, ["cpc", "ft"], false, [label("cpc"), "functional things"])).toEqual([{ cat: "ft:Cause", ok: false }, { cat: "ft", ok: false }]);
   expect(pairGraded(ix, ["pot", "cpc"], true, ["pots", label("cpc")]), "pots apply no term").toEqual([{ cat: "ft:Cause", ok: true }]);
+});
+
+test("the clay pot's causes and effects with forms: each opens with its kind of cause, and a person or a mind of the case says why it is not a form", () => {
+  const at = (a: string, b: string) => pairStage(ix, a, b, upTo(12));
+  for (const f of ["form", "extf"]) expect(["cpc", "cpe", "dcp", "ccp"].map((c) => at(c, f)), f).toEqual([7, 7, 8, 9]);
+  const p = pair("cpc", "form"), potter = "The potter shaped this clay pot: the potter produced the pot, and the pot did not produce the potter. A potter is a person, and a person is not a form: the person's body is.";
+  expect(p.relation).toBe("4");
+  expect(judgeText(ix, p, "both", "the clay")?.v).toBe("ok");
+  expect(judgeText(ix, p, "anb", "the potter")).toEqual({ v: "ok", msg: ["Right. ", "The potter: " + potter] });
+  expect(judgeText(ix, p, "both", "the potter")).toEqual({ v: "bad", msg: ["Belongs elsewhere. ", "The potter is A but not B. " + potter] });
+  expect(judgeText(ix, p, "bna", "the shards")?.v).toBe("ok");
+  expect(judgeText(ix, p, "nei", "seeing the pot")).toMatchObject({ v: "ok", msg: ["Right. ", expect.stringMatching(/Seeing is a mind, and a mind is not a form\.$/)] });
+  expect(judgeText(ix, p, "bna", "a wooden chair"), "a form, but nobody says whether it is a cause of the pot").toBeNull();
+  expect(judgeText(ix, pair("ccp", "extf"), "both", "the hand"), "a hand is a form, and whether an external one is left alone").toBeNull();
+  // the ground is of the course's own category, so a question about the case still has its rows from the case
+  const seeing = item("seeing this clay pot"), rows = itemRows(ix, seeing, upTo(9));
+  expect(rows.find((r) => r.cat === "form")).toMatchObject({ answer: false, why: "Seeing is a mind, and a mind is not a form." });
+  for (let s = 0; s < 30; s++) expect(caseQuestionRows(ix, seeing, seeded(s), 6, rows)!.filter((r) => ix.CAT[r.cat].kind === "everyday").length).toBeGreaterThanOrEqual(5);
 });
 
 test("the terms taught of one thing: one stop each, their categories wait for it, and cause and effect come as names of functional things", () => {

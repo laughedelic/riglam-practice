@@ -27,7 +27,7 @@ export const STAGES: readonly Stage[] = [
   { n: 2, name: "What the eye sees", adds: "Visible forms: colors and shapes as qualities of things, the red of an apple, not the apple." },
   { n: 3, name: "The other senses", adds: "Sounds, smells, tastes, and what is felt by touch, in plain words." },
   { n: 4, name: "The elements", adds: "What is felt by touch, divided: earth, water, fire and wind, and what arises from them, such as heaviness and smoothness.", group: "What things are made of, and what exists" },
-  { n: 5, name: "What exists", adds: "Existents, functional and permanent things, consciousness and persons; people; what does not exist, and absences." },
+  { n: 5, name: "What exists", adds: "Existents, functional and permanent things; consciousness; what is neither matter nor mind, such as a person or a day; people; what does not exist, and absences." },
   { n: 6, name: "The inner side", adds: "The inner side of form, the sense powers of the eye, ear, nose, tongue and body, and the minds: sense consciousness, and the mental consciousness that remembers and imagines." },
   { n: 7, name: "Cause and effect", adds: "Cause and effect, two more names of functional things, and the causes and the effects of one thing: a clay pot.", group: "Causes and effects" },
   { n: 8, name: "Direct and indirect", adds: "Causes by time: what produces a thing directly, such as the fire that smoke rises from, and what produces it through something else, such as the firewood." },
