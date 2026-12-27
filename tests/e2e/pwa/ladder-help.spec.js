@@ -93,7 +93,7 @@ test("on the Path five right relations at the highest stage bring the next stage
   await expect(rings.locator(".tup-rg.done")).toHaveCount(0);
   // every term is settled on a test device: a green segment for each term of every stage (stage 1: form, matter, external form and external matter)
   expect(await rings.locator(".tup-rg").evaluateAll((a) => a.map((r) => [...r.querySelectorAll(".tseg")].map((x) => x.getAttribute("class")).join()))).toEqual([
-    ...[4, 3, 4, 6, 5, 5, 2, 4, 2, 5, 4, 4].map((n) => Array(n).fill("tseg ok").join())]);
+    ...[4, 3, 4, 6, 6, 5, 2, 4, 2, 5, 3, 4].map((n) => Array(n).fill("tseg ok").join())]);
   // the new stage has a halo of its own, and no other has
   await expect(rings.locator(".tup-rg.now .halo")).toHaveCount(1);
   await expect(rings.locator(".tup-rg:not(.now) .halo")).toHaveCount(0);

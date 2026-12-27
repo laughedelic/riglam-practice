@@ -180,7 +180,9 @@ export function placeQuestionRows(ix: DataIndex, ex: Pick<Example, "ne"> & Parti
  * many as fit, and the rest the course's own (what kind of thing it is). Null when there are too few of either answer to ask.
  */
 export function caseQuestionRows(ix: DataIndex, it: Item, rng: () => number, size = 6, all: readonly PlaceRow[] = []): PlaceRow[] | null {
-  const of = shuffle(all.filter((r) => groundOf(it, r.cat)), rng), rest = all.filter((r) => !groundOf(it, r.cat));
+  // the grounds of a case also say why a person or a mind of it is not a form: that row is the course's own, not the case's
+  const ofCase = (r: PlaceRow) => ix.CAT[r.cat]?.kind !== "dudra" && !!groundOf(it, r.cat);
+  const of = shuffle(all.filter(ofCase), rng), rest = all.filter((r) => !ofCase(r));
   const yes = of.filter((r) => r.answer), no = of.filter((r) => !r.answer), n = Math.min(of.length, size - 1);
   // one of each answer first where the case has both, then as they come
   const first = [yes[0], no[0]].filter((r): r is PlaceRow => !!r), picked = [...first, ...of.filter((r) => !first.includes(r))].slice(0, n);
