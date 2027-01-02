@@ -133,7 +133,10 @@ function remoteVoice(){
   if(!r||!r.voices.length||Date.now()<v.remoteUntil) return null;
   if(v.voiceId&&!v.voiceId.startsWith(SERVER)) return null;
   const id=v.voiceId.slice(SERVER.length), voice=(r.voices.find(x=>x.id===id)||r.voices[0]).id;
-  return {key:voice,clip:(text,signal)=>r.clip(text,voice,{signal}),failed:why=>{
+  return {key:voice,clip:(text,signal,ahead)=>r.clip(text,voice,{signal,ahead}),hurry:(text,signal)=>{ if(r.hurry) r.hurry(text,voice,signal); },failed:why=>{
+    if(v.remote!==r) return;      // told late, after a switch to other voices: it says nothing about those
+    // the voice on this device answers at once while it cannot read (it is downloading, it stopped), and its own status says why: the device's own voice reads this one, and the next is asked again
+    if(r.local) return;
     const until=why&&why.code==="rate_limited"&&why.resetsAt?Date.parse(why.resetsAt):NaN;
     v.remoteUntil=Date.now()+(why&&why.code==="rate_limited"?(until>Date.now()?Math.min(until-Date.now(),6*3600e3):3600e3):why&&why.code==="not_granted"?3600e3:3*60e3);
     v.remoteWhy=why&&why.code==="rate_limited"?"limit":why&&why.code==="not_granted"?"key":"away";
@@ -187,6 +190,7 @@ function endReading(){
 
 // Called at the end of every render (shell/render.js).
 export function voiceAfterRender(){
+  if(!state.sessOpen) state.voice.sampleDue=false;      // the options were closed: the sample that waited there is not wanted any more
   if(!enabled()) return;
   syncSoon(); snapSync();
   armVoice();                   // an exercise may have its own Read aloud switch (per-exercise.ts): the first tap starts the player whichever one it was
@@ -971,9 +975,38 @@ export function setVoice(k,val){
   if(k==="answer"&&v.paused){ v.paused=false; if(!v.pend) letGo("fresh"); }
   try{ localStorage.setItem(KEYS[k],k==="read"||k==="atResult"?(val?"1":"0"):String(val)); }catch(e){}
   if(k==="read"||k==="answer") keepOwn(k,val);   // each exercise keeps its own (practice/per-exercise.ts)
+  if(k==="voiceId"&&v.local&&val.startsWith(SERVER)){ v.remoteUntil=0; v.remoteWhy=""; watchLocal(); }   // another voice may need another model, and the trouble of the one before says nothing about it
   render();
   if(k==="read"&&val) armVoice();
-  if((k==="read"&&val)||k==="voiceId"||k==="rate") readOut(SAMPLE);
+  if((k==="read"&&val)||k==="voiceId"||k==="rate") readSample();
+}
+/**
+ * Reads the sample with the chosen voice. A voice of a speech model on this device may have to be downloaded first: the sample then waits for it (watchLocal), and is never read by
+ * another voice, which would pass for the chosen one.
+ */
+export function readSample(){
+  const v=state.voice, d=v.onDevice;
+  v.sampleDue=false;
+  if(!v.local||!d||!d.stage||v.voiceId&&!v.voiceId.startsWith(SERVER)){ readOut(SAMPLE); return; }
+  const id=localVoice();
+  if(d.stage(id)!=="ready"){
+    stopSpeaking();
+    if(d.stage(id)==="off"&&d.prepare) d.prepare(id);   // it could not be started before: once more
+    v.sampleDue=true; refreshPath();
+    return;
+  }
+  v.remoteUntil=0; v.remoteWhy="";
+  speak(SAMPLE,{rate:v.rate,remote:remoteVoice()||undefined,only:true});
+}
+/** The chosen voice of the speech models on this device; undefined stands for the default one. */
+const localVoice=()=>{ const id=state.voice.voiceId; return id.startsWith(SERVER)?id.slice(SERVER.length):undefined; };
+/** The sample that waits is read once its voice is ready, and given up when the voice could not be started or the Practice options were closed meanwhile. */
+function sampleWaits(){
+  const v=state.voice;
+  if(!v.sampleDue) return;
+  const at=v.onDevice.stage(localVoice());
+  if(!v.local||!state.sessOpen||at==="off") v.sampleDue=false;
+  else if(at==="ready") readSample();
 }
 // The Answer by voice switch of Experiments: the choice is kept on the device, whatever the default of the build was
 export function setOn(on){
@@ -983,14 +1016,48 @@ export function setOn(on){
   if(!on){ quiet(); dropPend(); dropChip(); letGo("moved"); v.key=""; v.muted=false; v.paused=false; }
   render();
 }
+// After a switch to other voices (not off: the choice is there again when they are switched on), one that was chosen among the others is not offered any more: the choice goes back to the default, here and on the device
+function dropGoneVoice(){
+  const v=state.voice;
+  if(!v.remote||!v.voiceId.startsWith(SERVER)||v.remote.voices.some(x=>serverId(x.id)===v.voiceId)) return;
+  v.voiceId=""; try{ localStorage.setItem(KEYS.voiceId,""); }catch(e){}
+}
 // The Natural voices switch of Experiments: the server's voices read where there are some for this device and the switch is on; the choice is kept on the device, whatever the default of the build was
 export function setNatural(on){
   const v=state.voice;
   v.natural=on; try{ localStorage.setItem("rd-voice-natural",on?"1":"0"); }catch(e){}
-  v.remote=on?v.speaker:null; v.remoteUntil=0; v.remoteWhy="";
+  if(on&&v.local){ v.local=false; try{ localStorage.setItem("rd-voice-local","0"); }catch(e){} }
+  v.remote=on?v.speaker:v.local?v.onDevice:null; v.remoteUntil=0; v.remoteWhy="";
+  if(!v.local&&v.onDevice&&v.onDevice.rest) v.onDevice.rest();
+  dropGoneVoice();
   if(on) armVoice();
   render();
 }
+// The Voice on this device switch of Experiments: a small speech model (English) is downloaded once and reads on the device; switching it on switches the natural voices off, and the other way round
+export function setLocal(on){
+  const v=state.voice;
+  v.local=on; try{ localStorage.setItem("rd-voice-local",on?"1":"0"); }catch(e){}
+  if(on&&v.natural){ v.natural=false; try{ localStorage.setItem("rd-voice-natural","0"); }catch(e){} }
+  v.remote=on?v.onDevice:v.natural?v.speaker:null; v.remoteUntil=0; v.remoteWhy="";
+  if(!v.local&&v.onDevice&&v.onDevice.rest) v.onDevice.rest();
+  if(on&&v.voiceId&&!v.voiceId.startsWith(SERVER)){ v.voiceId=""; try{ localStorage.setItem(KEYS.voiceId,""); }catch(e){} }   // a voice of the browser was chosen: the one just switched on is to read
+  dropGoneVoice();
+  if(on){ watchLocal(); armVoice(); }
+  render();
+}
+/** While the voice on this device is in use, its download is started and Settings shows how far it is. */
+export function watchLocal(){
+  const d=state.voice.onDevice;
+  if(!d) return;
+  if(!state.voice.localWatched&&d.onStatus){ state.voice.localWatched=true; d.onStatus(()=>{ sampleWaits(); if(state.voice.local) refreshPath(); }); }
+  const id=state.voice.voiceId;
+  if(d.prepare&&(!id||id.startsWith(SERVER))) d.prepare(localVoice());   // (a voice of the browser reads: nothing to download)
+}
+const LOCAL_NOTE="Read aloud with a small speech model that runs on this device (English only). Three are on trial: Phonon (65 MB), mesm-tts (10 MB) and kale-tts (100 MB); Phonon reads until you choose another voice under Read aloud in the Practice options. Each is downloaded once from Hugging Face, when it is chosen; after that it needs no connection, and what it reads is never sent anywhere.";
+/** Off, what the switch does; on, where the model stands (downloading, ready, or why it could not start). */
+export const localNote=()=>{ const d=state.voice.onDevice, s=state.voice.local&&d&&d.status?d.status():""; return s||LOCAL_NOTE; };
+export const localAvailable=()=>!!state.voice.onDevice;
+export const localOn=()=>state.voice.local;
 /** What the Natural voices switch does, and whether this device has the voices to switch (the server has them and the Magic Key is here). */
 export const naturalNote=()=>"Read aloud with natural voices made by Google, from the app\u2019s server: the words of each question are sent there to be made into speech. Needs the Magic Key. Your device\u2019s voice reads when they cannot.";
 export const naturalAvailable=()=>!!state.voice.speaker;
@@ -1018,6 +1085,7 @@ export const voicePending=()=>enabled()&&!!state.voice.pend&&!(state.voice.pend.
 export const serverId=id=>SERVER+id;
 export const BEST="best";
 /** The words about the natural voices on the Voice page, when the server has some. */
+export const LOCAL_VOICE_NOTE="The voices on this device are made by small speech models. Choosing a voice downloads its model once and keeps it on the device; it then reads without a connection. Until it is ready, or when it cannot read, your device’s own voice reads instead.";
 export const REMOTE_NOTE="The natural voices are made by Google\u2019s text-to-speech from the words of each question, which this app\u2019s server sends there and does not keep. When there is no connection, or the day\u2019s limit for them is used up, your device\u2019s voice reads instead.";
 /** The voices by accent, American and British first. */
 export function voiceGroups(list){
@@ -1031,7 +1099,7 @@ export const WHERE="In Chrome, what you say is sent to Google to be turned into 
 /** Whether the Practice options have a Voice section: Voice is on, the browser has some speech, and the exercise is one that reads and listens. */
 export const voiceShown=()=>enabled()&&(canSpeak()||canHear())&&["practice","debate","syllogism","categories","find","instance"].includes(state.tab);
 /** The Voice page draws again when the device's voices arrive (they come late in some browsers). */
-export function hookVoices(){ const v=state.voice; if(!v.hooked){ v.hooked=true; onVoices(()=>{ if(state.sessOpen&&state.sessPage==="read") render(); }); } }
+export function hookVoices(){ const v=state.voice; if(v.remote) armSpeech(); if(!v.hooked){ v.hooked=true; onVoices(()=>{ if(state.sessOpen&&state.sessPage==="read") render(); }); } }
 // the words of the Voice choices and of the Voice page
 export const READ_LEAD="Read aloud says each question when it appears. It uses your device’s own speech, so the voices depend on the device and the browser.";
 export const ANSWER_LEAD="Answer by voice makes the lower part of the screen a field to tap or hold. It uses your device’s own speech recognition, so how well it hears you depends on the device and the browser.";
