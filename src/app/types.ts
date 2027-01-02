@@ -686,6 +686,8 @@ export interface VoiceState {
   onDevice: Speaker | null;
   /** Settings follows how far `onDevice` got (its download), once it was switched on */
   localWatched: boolean;
+  /** the sample of the chosen voice of `onDevice` is read as soon as that voice is ready */
+  sampleDue: boolean;
   /** the voices in use: `speaker` while `natural` is on, `onDevice` while `local` is on, else null (the device's own voice reads) */
   remote: Speaker | null;
   /** the server's voice is not asked before this time (ms): its limit for the day was used up, or it failed lately, and the device's voice reads meanwhile */

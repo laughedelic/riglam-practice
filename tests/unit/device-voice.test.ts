@@ -147,8 +147,12 @@ const withStatus = (s: ReturnType<typeof createDeviceSpeaker>, part: string) => 
 
 test("only the model of the chosen voice is downloaded, and another one takes its place in memory", async () => {
   const s = createDeviceSpeaker();
+  expect(s.stage!("mesm-edwin")).toBe("off");
   s.prepare!("mesm-edwin");
+  expect(s.stage!("mesm-edwin")).toBe("loading");
   await withStatus(s, "Ready: mesm-tts");
+  expect(s.stage!("mesm-edwin")).toBe("ready");
+  expect(s.stage!("kale-jack")).toBe("off");
   expect(fetched.filter((u) => u.includes("huggingface")).every((u) => u.includes("/mesm-tts/"))).toBe(true);
   expect(fetched.some((u) => u.endsWith("edwin.pdn"))).toBe(true);
   expect(fetched.some((u) => u.endsWith("hadley.pdn"))).toBe(false);
@@ -190,6 +194,7 @@ test("a model that could not start does not stand in the way of another", async 
   online = false;
   s.prepare!("kale-jack");
   await withStatus(s, "Could not");
+  expect(s.stage!("kale-jack")).toBe("off");
   online = true;
   s.prepare!("mesm-edwin");
   await withStatus(s, "Ready: mesm-tts");

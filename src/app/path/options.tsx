@@ -18,7 +18,7 @@ import { progressNow } from "../practice/stage-offer.ts";
 import { toggleOpts } from "../shell/options.js";
 import { SYMS, openPage, quorumNote, setAutoExplain, setNota, setShow, setSyllogismCounter, setSyllogismThesis, setSyllogismWording, setWording, toggleSess } from "../shell/session.js";
 import { kindMs, setBlitz, setTimer } from "../shell/timers.js";
-import { ANSWER_PICKS, BEST, CONFIRM_PICKS, RESULT_PICKS, RATES, ANSWER_LEAD, READ_LEAD, READ_NOTE, REMOTE_NOTE, LOCAL_VOICE_NOTE, SAMPLE, VOICE_SAY, WHERE, answerShown, hookVoices, readOut, remoteRests, serverId, setVoice, voiceGroups, voiceShown } from "../shell/voice.js";
+import { ANSWER_PICKS, BEST, CONFIRM_PICKS, RESULT_PICKS, RATES, ANSWER_LEAD, READ_LEAD, READ_NOTE, REMOTE_NOTE, LOCAL_VOICE_NOTE, VOICE_SAY, WHERE, answerShown, hookVoices, readSample, remoteRests, serverId, setVoice, voiceGroups, voiceShown } from "../shell/voice.js";
 import { SESSION_EXERCISES, SESSION_MIX_MIN } from "../../domain/session.ts";
 import type { SessionExercise, SessionFrom } from "../../domain/session.ts";
 import { GUIDANCE, LADDER_TOP, guideSteps } from "../../domain/stages.ts";
@@ -220,10 +220,10 @@ function ReadPage() {
         <option value={rem ? BEST : ""}>{"Best on this device" + (list[0] ? " (" + list[0].name + ")" : "")}</option>
         {voiceGroups(list).map((g: { accent: string; voices: { id: string; name: string; lang: string; local: boolean }[] }) => <optgroup label={g.accent}>
           {g.voices.map((x) => <option value={x.id}>{x.name + " · " + x.lang + (x.local ? "" : " · online")}</option>)}</optgroup>)}
-      </select><button type="button" class="pbtn" onClick={() => readOut(SAMPLE)}>Try</button></span></Line>
+      </select><button type="button" class="pbtn" onClick={readSample}>Try</button></span></Line>
     <Line title="Speed of reading"><Words label="Speed of reading" items={RATES as [number, string][]} cur={v.rate} on={(r) => setVoice("rate", r)} /></Line>
     {remoteRests() ? <p class="psub" role="status">{remoteRests()}</p> : null}
-    {rem && rem.local && rem.status && rem.status() ? <p class="psub" role="status">{rem.status()}</p> : null}
+    {rem && rem.local && rem.status && rem.status() ? <p class="psub" role="status">{rem.status() + (v.sampleDue ? " The sample is read once it is ready." : "")}</p> : null}
     <p class="psub">{READ_NOTE}</p>
     {rem ? <p class="pnoteline pnote3">{rem.local ? LOCAL_VOICE_NOTE : REMOTE_NOTE}</p> : null}
   </>;

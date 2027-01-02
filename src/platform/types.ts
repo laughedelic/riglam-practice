@@ -151,6 +151,8 @@ export interface Speaker {
   local?: boolean;
   /** starts getting `voice` (or the default one) ready, with the download of its model, without reading anything */
   prepare?(voice?: string): void;
+  /** how far `voice` (or the default one) is: it can read, it is on its way, or it is neither (not asked for yet, or it could not be started) */
+  stage?(voice?: string): "ready" | "loading" | "off";
   /** where getting the voices ready stands, in plain words for Settings ("" before it started) */
   status?(): string;
   /** calls `tell` whenever `status` changes; returns the way to stop */

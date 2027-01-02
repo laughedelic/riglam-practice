@@ -262,7 +262,10 @@ test("the voice on this device is an experiment of its own: switching it on swit
   await expect(voiceSelect(page).locator("option", { hasText: "Easton" })).toHaveCount(1);
   await expect(voiceSelect(page).locator("option", { hasText: "Charon" })).toHaveCount(0);
   await voiceSelect(page).selectOption("server:bXwrkHhURL1VFJdG");   // Hadley; choosing // reads the sample
-  await expect.poll(async () => (await said(page)).length).toBe(1);   // the model is not there: the device's voice read the sample
+  await expect(sheet(page)).toContainText("Could not");
+  await sheet(page).getByRole("button", { name: "Try", exact: true }).click();
+  await expect(sheet(page)).toContainText("Could not");
+  expect(await said(page)).toEqual([]);   // the model is not there: no other voice reads its sample
   expect(await page.evaluate(() => localStorage.getItem("rd-voice-name"))).toMatch(/^server:/);
   expect(google.calls).toHaveLength(0);
   await page.keyboard.press("Escape");

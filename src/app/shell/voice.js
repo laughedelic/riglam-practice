@@ -978,7 +978,35 @@ export function setVoice(k,val){
   if(k==="voiceId"&&v.local&&val.startsWith(SERVER)){ v.remoteUntil=0; v.remoteWhy=""; watchLocal(); }   // another voice may need another model, and the trouble of the one before says nothing about it
   render();
   if(k==="read"&&val) armVoice();
-  if((k==="read"&&val)||k==="voiceId"||k==="rate") readOut(SAMPLE);
+  if((k==="read"&&val)||k==="voiceId"||k==="rate") readSample();
+}
+/**
+ * Reads the sample with the chosen voice. A voice of a speech model on this device may have to be downloaded first: the sample then waits for it (watchLocal), and is never read by
+ * another voice, which would pass for the chosen one.
+ */
+export function readSample(){
+  const v=state.voice, d=v.onDevice;
+  v.sampleDue=false;
+  if(!v.local||!d||!d.stage||v.voiceId&&!v.voiceId.startsWith(SERVER)){ readOut(SAMPLE); return; }
+  const id=localVoice();
+  if(d.stage(id)!=="ready"){
+    stopSpeaking();
+    if(d.stage(id)==="off"&&d.prepare) d.prepare(id);   // it could not be started before: once more
+    v.sampleDue=true; refreshPath();
+    return;
+  }
+  v.remoteUntil=0; v.remoteWhy="";
+  speak(SAMPLE,{rate:v.rate,remote:remoteVoice()||undefined,only:true});
+}
+/** The chosen voice of the speech models on this device; undefined stands for the default one. */
+const localVoice=()=>{ const id=state.voice.voiceId; return id.startsWith(SERVER)?id.slice(SERVER.length):undefined; };
+/** The sample that waits is read once its voice is ready, and given up when the voice could not be started or the Practice options were closed meanwhile. */
+function sampleWaits(){
+  const v=state.voice;
+  if(!v.sampleDue) return;
+  const at=v.onDevice.stage(localVoice());
+  if(!v.local||!state.sessOpen||at==="off") v.sampleDue=false;
+  else if(at==="ready") readSample();
 }
 // The Answer by voice switch of Experiments: the choice is kept on the device, whatever the default of the build was
 export function setOn(on){
@@ -1020,9 +1048,8 @@ export function setLocal(on){
 export function watchLocal(){
   const d=state.voice.onDevice;
   if(!d) return;
-  if(!state.voice.localWatched&&d.onStatus){ state.voice.localWatched=true; d.onStatus(()=>{ if(state.voice.local) refreshPath(); }); }
-  const id=state.voice.voiceId;
-  if(d.prepare) d.prepare(id.startsWith(SERVER)?id.slice(SERVER.length):undefined);
+  if(!state.voice.localWatched&&d.onStatus){ state.voice.localWatched=true; d.onStatus(()=>{ sampleWaits(); if(state.voice.local) refreshPath(); }); }
+  if(d.prepare) d.prepare(localVoice());
 }
 const LOCAL_NOTE="Read aloud with a small speech model that runs on this device (English only). Three are on trial: Phonon (65 MB), mesm-tts (10 MB) and kale-tts (100 MB); Phonon reads until you choose another voice under Read aloud in the Practice options. Each is downloaded once from Hugging Face, when it is chosen; after that it needs no connection, and what it reads is never sent anywhere.";
 /** Off, what the switch does; on, where the model stands (downloading, ready, or why it could not start). */
@@ -1070,7 +1097,7 @@ export const WHERE="In Chrome, what you say is sent to Google to be turned into 
 /** Whether the Practice options have a Voice section: Voice is on, the browser has some speech, and the exercise is one that reads and listens. */
 export const voiceShown=()=>enabled()&&(canSpeak()||canHear())&&["practice","debate","syllogism","categories","find","instance"].includes(state.tab);
 /** The Voice page draws again when the device's voices arrive (they come late in some browsers). */
-export function hookVoices(){ const v=state.voice; if(!v.hooked){ v.hooked=true; onVoices(()=>{ if(state.sessOpen&&state.sessPage==="read") render(); }); } }
+export function hookVoices(){ const v=state.voice; if(v.remote) armSpeech(); if(!v.hooked){ v.hooked=true; onVoices(()=>{ if(state.sessOpen&&state.sessPage==="read") render(); }); } }
 // the words of the Voice choices and of the Voice page
 export const READ_LEAD="Read aloud says each question when it appears. It uses your device’s own speech, so the voices depend on the device and the browser.";
 export const ANSWER_LEAD="Answer by voice makes the lower part of the screen a field to tap or hold. It uses your device’s own speech recognition, so how well it hears you depends on the device and the browser.";

@@ -127,6 +127,8 @@ export interface SpeakOptions {
   rate?: number;
   /** read with this server voice, and with the device's when it cannot */
   remote?: Remote;
+  /** read with `remote` or not at all: for a sample of that voice, which another voice would belie */
+  only?: boolean;
   done?: (ok: boolean, error?: string) => void;
 }
 
@@ -144,6 +146,7 @@ function keep(id: string, blob: Blob): void {
 }
 /** The server has this long to make a clip: the page is waiting, and the device's voice reads instead. */
 const CLIP_WAIT = 8000, PLAY_WAIT = 5000;
+const SAMPLE_WAIT = 60000; // a sample that no other voice may read waits for a slow device
 // A phone lets a page play audio only from an element that a tap has started once; the clip arrives after a request, no longer inside the tap. One element, started
 // silently by the first tap, key or touch (`armSpeech`), plays every clip.
 const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
@@ -237,7 +240,8 @@ function speakOnline(text: string, opts: SpeakOptions, remote: Remote): void {
     if (cancelReading === stop) cancelReading = null;
     try { a.pause(); } catch { /* nothing playing */ }
     try { remote.failed?.(why); } catch { /* the page's note must not stop the reading */ }
-    speakDevice(text, opts);
+    if (opts.only) opts.done?.(false, "error");
+    else speakDevice(text, opts);
   };
   const play = (blob: Blob) => {
     if (over || mine !== reading) return;
@@ -270,7 +274,7 @@ function speakOnline(text: string, opts: SpeakOptions, remote: Remote): void {
   if (kept) { CLIPS.delete(id); CLIPS.set(id, kept); play(kept); return; }
   // the clip is already being fetched ahead: this reading waits for that request, as long as it would have for its own
   const ahead = AHEAD.get(id);
-  timer = setTimeout(() => { ctl.abort(new Error("slow")); if (ahead) fallBack(new Error("slow")); }, CLIP_WAIT);
+  timer = setTimeout(() => { ctl.abort(new Error("slow")); if (ahead) fallBack(new Error("slow")); }, opts.only ? SAMPLE_WAIT : CLIP_WAIT);
   if (ahead) remote.hurry?.(text, ctl.signal);
   (ahead ?? remote.clip(text, ctl.signal)).then(
     (blob) => {

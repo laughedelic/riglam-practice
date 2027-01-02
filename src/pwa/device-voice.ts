@@ -62,8 +62,8 @@ export function createDeviceSpeaker(): Speaker {
     if (current && current.model !== model) { if (now) { now.job.dropped = true; now.ctl.abort(); } close(tutorError("cancelled", "another voice was chosen")); }
     const mine = { model, ctl: new AbortController() }, { signal } = mine.ctl;
     loading = mine;
-    tell(`Getting ${model.name} ready… Your device’s own voice reads meanwhile.`);
-    const progress = (loaded: number, total: number) => { if (loading === mine) tell(`Downloading ${model.name}: ${mb(loaded)} of ${mb(total)} MB. Your device’s own voice reads meanwhile.`); };
+    tell(`Getting ${model.name} ready… Your device’s own voice reads the questions meanwhile.`);
+    const progress = (loaded: number, total: number) => { if (loading === mine) tell(`Downloading ${model.name}: ${mb(loaded)} of ${mb(total)} MB. Your device’s own voice reads the questions meanwhile.`); };
     void (async () => {
       while (!has(wanted)) {
         const next = wanted;
@@ -121,6 +121,7 @@ export function createDeviceSpeaker(): Speaker {
     voices: DEVICE_VOICES,
     local: true,
     prepare(voice) { load(known(voice)); },
+    stage(voice) { const id = known(voice); return has(id) ? "ready" : loading && id === wanted ? "loading" : "off"; },
     status: () => status,
     onStatus(l) { listeners.add(l); return () => void listeners.delete(l); },
     async clip(text, voice, options = {}) {
