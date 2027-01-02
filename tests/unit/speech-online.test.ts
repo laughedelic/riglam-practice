@@ -130,6 +130,23 @@ test("the device reads when the clip never starts: a player that neither plays n
   }
 });
 
+test("the device reads when a voice that cannot stop half-way is too slow, and the late clip is not played; a sample is read by no other voice", async () => {
+  let give: (b: Blob) => void = () => {};
+  const { r, failed } = remote(() => new Promise<Blob>((res) => (give = res)));   // it does not mind the signal
+  speak("Hello", { remote: r });
+  await vi.advanceTimersByTimeAsync(8000);
+  expect(spoken.map((u) => u.text)).toEqual(["Hello"]);
+  expect(failed).toHaveLength(1);
+  give(blob()); await flush();
+  expect(audio()?.src ?? "").toBe("");
+  const done = vi.fn();
+  speak("Sample", { remote: r, only: true, done });
+  await vi.advanceTimersByTimeAsync(8000);
+  expect(done).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(52000);
+  expect(done).toHaveBeenCalledWith(false, "error");
+  expect(spoken).toHaveLength(1);
+});
 test("the device reads when the server is too slow", async () => {
   const done = vi.fn();
   const { r, failed } = remote((_t, signal) => new Promise((_res, rej) => signal.addEventListener("abort", () => rej(signal.reason))));

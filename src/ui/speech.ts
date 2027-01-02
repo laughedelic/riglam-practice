@@ -274,7 +274,7 @@ function speakOnline(text: string, opts: SpeakOptions, remote: Remote): void {
   if (kept) { CLIPS.delete(id); CLIPS.set(id, kept); play(kept); return; }
   // the clip is already being fetched ahead: this reading waits for that request, as long as it would have for its own
   const ahead = AHEAD.get(id);
-  timer = setTimeout(() => { ctl.abort(new Error("slow")); if (ahead) fallBack(new Error("slow")); }, opts.only ? SAMPLE_WAIT : CLIP_WAIT);
+  timer = setTimeout(() => { ctl.abort(new Error("slow")); fallBack(new Error("slow")); }, opts.only ? SAMPLE_WAIT : CLIP_WAIT);
   if (ahead) remote.hurry?.(text, ctl.signal);
   (ahead ?? remote.clip(text, ctl.signal)).then(
     (blob) => {
