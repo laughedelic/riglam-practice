@@ -12,7 +12,8 @@ import { toWav } from "./wav";
 import { answerWith } from "./worker-engine";
 
 const RATE = 24000;
-const engines = new Map<string, Promise<{ synth(ids: Int32Array): Float32Array }>>();
+/** The voice in memory. Each is a model of its own, so the one chosen next takes its place (and is back from its kept file in a moment). */
+let loaded: { voice: string; engine: { synth(ids: Int32Array): Float32Array } } | null = null;
 let shared: Promise<unknown> | null = null;
 let own: Record<string, string> = {};
 
@@ -35,8 +36,8 @@ async function start(voice: string) {
 
 answerWith(async (ask) => {
   if (ask.own) own = ask.own;
-  if (!engines.has(ask.voice)) engines.set(ask.voice, start(ask.voice));
-  const engine = await engines.get(ask.voice)!;
+  if (loaded?.voice !== ask.voice) { loaded = null; loaded = { voice: ask.voice, engine: await start(ask.voice) }; }
+  const { engine } = loaded;
   if (ask.text === undefined) return;
   const { gain, join } = MESM_VOICES[ask.voice];
   const parts: Float32Array[] = [];

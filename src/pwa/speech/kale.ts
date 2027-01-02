@@ -14,9 +14,10 @@ export const kale: DeviceModel = {
   group: "kale-tts · 100 MB",
   voices: Object.entries(KALE_VOICES).map(([id, v]) => ({ id, name: v.name })),
   async open(voice, progress, signal) {
-    await Promise.all([get(voice, progress, signal), keepOwn([workerUrl, wasmUrl])]);
+    await Promise.all([get(voice, progress, signal), keepOwn([workerUrl, wasmUrl], signal)]);
     const worker = startWorker(workerUrl, { wasm: ownFile(wasmUrl) });
-    try { await worker.ready(voice); } catch (e) { worker.dispose(); throw e; }
+    signal.addEventListener("abort", worker.dispose, { once: true });   // another model was chosen while this one starts
+    try { await worker.ready(voice); } catch (e) { worker.dispose(); throw e; } finally { signal.removeEventListener("abort", worker.dispose); }
     return {
       wav: worker.wav,
       async add(other, more, stop) { await get(other, more, stop); await worker.ready(other); },

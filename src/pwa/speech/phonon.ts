@@ -41,7 +41,7 @@ export const phonon: DeviceModel = {
       defaultVoice: voices[0].id,
     };
     await download([spec.weights.q8, spec.tokenizer, spec.config, ...Object.values(spec.voices)], PHONON_CACHE, progress, signal);
-    await keepOwn([WebAssembly.validate(RELAXED_SIMD_PROBE) ? wasmUrl : simdWasmUrl]);
+    await keepOwn([WebAssembly.validate(RELAXED_SIMD_PROBE) ? wasmUrl : simdWasmUrl], signal);
     const { PhononTTS } = await import("phonon-tts");
     const tts = await PhononTTS.load({ lang: "en", quant: "q8", threads: "auto", model: spec, wasmUrl: ownFile(wasmUrl), simdWasmUrl: ownFile(simdWasmUrl) });
     return {

@@ -41,13 +41,8 @@ export function startWorker(url: string, own: Record<string, string>) {
   });
   return {
     ready: async (voice: string) => { await ask({ voice, own }); },
-    /** A clip cannot be stopped half-way: a cancelled one is given up at once, and what the worker still makes of it is thrown away. */
-    wav: (text: string, voice: string, signal: AbortSignal) => new Promise<Blob>((resolve, reject) => {
-      const stop = () => reject(tutorError("cancelled", "cancelled"));
-      if (signal.aborted) { stop(); return; }
-      signal.addEventListener("abort", stop, { once: true });
-      ask({ voice, text }).then((a) => resolve(new Blob([a.wav!], { type: "audio/wav" })), reject).finally(() => signal.removeEventListener("abort", stop));
-    }),
+    /** A clip cannot be stopped half-way: one that is not waited for any more ends as usual, so that the next is asked for only when the worker is free. */
+    wav: async (text: string, voice: string) => new Blob([(await ask({ voice, text })).wav!], { type: "audio/wav" }),
     dispose: () => end(new Error("the voice was switched")),
   };
 }

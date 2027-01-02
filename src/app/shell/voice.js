@@ -135,8 +135,8 @@ function remoteVoice(){
   const id=v.voiceId.slice(SERVER.length), voice=(r.voices.find(x=>x.id===id)||r.voices[0]).id;
   return {key:voice,clip:(text,signal,ahead)=>r.clip(text,voice,{signal,ahead}),hurry:(text,signal)=>{ if(r.hurry) r.hurry(text,voice,signal); },failed:why=>{
     if(v.remote!==r) return;      // told late, after a switch to other voices: it says nothing about those
-    // the voice on this device is still downloading, a clip was given up on, or the question has a word it cannot say: the device's own voice reads this one, and the next is asked again
-    if(r.local&&why&&(why.code==="loading"||why.code==="cancelled"||why.code==="unread")) return;
+    // the voice on this device answers at once while it cannot read (it is downloading, it stopped), and its own status says why: the device's own voice reads this one, and the next is asked again
+    if(r.local) return;
     const until=why&&why.code==="rate_limited"&&why.resetsAt?Date.parse(why.resetsAt):NaN;
     v.remoteUntil=Date.now()+(why&&why.code==="rate_limited"?(until>Date.now()?Math.min(until-Date.now(),6*3600e3):3600e3):why&&why.code==="not_granted"?3600e3:3*60e3);
     v.remoteWhy=why&&why.code==="rate_limited"?"limit":why&&why.code==="not_granted"?"key":"away";
@@ -147,7 +147,6 @@ function remoteVoice(){
 export function remoteRests(){
   const v=state.voice;
   if(!v.remote||Date.now()>=v.remoteUntil) return "";
-  if(v.remote.local) return "The voice on this device could not read just now, so your device’s own voice reads. The app tries it again in a few minutes.";
   return v.remoteWhy==="limit"?"The natural voices have reached today’s limit, so your device’s voice reads until it starts again tomorrow."
     :v.remoteWhy==="key"?"The server did not accept this device’s Magic Key for the natural voices, so your device’s voice reads."
     :"The natural voices could not be reached just now, so your device’s voice reads. The app tries them again in a few minutes.";
@@ -1016,10 +1015,10 @@ export function setOn(on){
   if(!on){ quiet(); dropPend(); dropChip(); letGo("moved"); v.key=""; v.muted=false; v.paused=false; }
   render();
 }
-// After a switch of voices, one that was chosen among the others is not offered any more: the choice goes back to the default, here and on the device
+// After a switch to other voices (not off: the choice is there again when they are switched on), one that was chosen among the others is not offered any more: the choice goes back to the default, here and on the device
 function dropGoneVoice(){
   const v=state.voice;
-  if(!v.voiceId.startsWith(SERVER)||v.remote&&v.remote.voices.some(x=>serverId(x.id)===v.voiceId)) return;
+  if(!v.remote||!v.voiceId.startsWith(SERVER)||v.remote.voices.some(x=>serverId(x.id)===v.voiceId)) return;
   v.voiceId=""; try{ localStorage.setItem(KEYS.voiceId,""); }catch(e){}
 }
 // The Natural voices switch of Experiments: the server's voices read where there are some for this device and the switch is on; the choice is kept on the device, whatever the default of the build was
@@ -1040,6 +1039,7 @@ export function setLocal(on){
   if(on&&v.natural){ v.natural=false; try{ localStorage.setItem("rd-voice-natural","0"); }catch(e){} }
   v.remote=on?v.onDevice:v.natural?v.speaker:null; v.remoteUntil=0; v.remoteWhy="";
   if(!v.local&&v.onDevice&&v.onDevice.rest) v.onDevice.rest();
+  if(on&&v.voiceId&&!v.voiceId.startsWith(SERVER)){ v.voiceId=""; try{ localStorage.setItem(KEYS.voiceId,""); }catch(e){} }   // a voice of the browser was chosen: the one just switched on is to read
   dropGoneVoice();
   if(on){ watchLocal(); armVoice(); }
   render();
@@ -1049,7 +1049,8 @@ export function watchLocal(){
   const d=state.voice.onDevice;
   if(!d) return;
   if(!state.voice.localWatched&&d.onStatus){ state.voice.localWatched=true; d.onStatus(()=>{ sampleWaits(); if(state.voice.local) refreshPath(); }); }
-  if(d.prepare) d.prepare(localVoice());
+  const id=state.voice.voiceId;
+  if(d.prepare&&(!id||id.startsWith(SERVER))) d.prepare(localVoice());   // (a voice of the browser reads: nothing to download)
 }
 const LOCAL_NOTE="Read aloud with a small speech model that runs on this device (English only). Three are on trial: Phonon (65 MB), mesm-tts (10 MB) and kale-tts (100 MB); Phonon reads until you choose another voice under Read aloud in the Practice options. Each is downloaded once from Hugging Face, when it is chosen; after that it needs no connection, and what it reads is never sent anywhere.";
 /** Off, what the switch does; on, where the model stands (downloading, ready, or why it could not start). */

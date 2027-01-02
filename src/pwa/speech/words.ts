@@ -27,7 +27,7 @@ export function soundsOf(word: string): string | null {
   return base === w ? s : s + (/[ptkfθ]$/.test(s) ? "s" : "z");
 }
 
-/** The same words as lines of kale-tts's own list of corrections (word, tab, sounds). */
-export function kaleWords(british: boolean): string {
-  return Object.entries(WORDS).map(([w, ipa]) => [w, british ? ipa.replace(/əɹ$/, "ə") : ipa].join("\t")).join("\n") + "\n";
+/** The same words as lines of kale-tts's own list of corrections (word, tab, sounds). `accent` turns the sounds into another accent's. */
+export function kaleWords(accent = (ipa: string, word: string): string => ipa): string {
+  return Object.entries(WORDS).map(([w, ipa]) => [w, accent(ipa, w)].join("\t")).join("\n") + "\n";
 }

@@ -31,6 +31,8 @@ export function createDeviceSpeaker(): Speaker {
   let loading: { model: DeviceModel; ctl: AbortController } | null = null;
   /** the voice chosen last, and the one that could not be started (it is not tried again with every question) */
   let wanted = "";
+  /** the last start of a model, so that the next one begins once it is over and never two are in memory */
+  let last: Promise<unknown> = Promise.resolve();
   let failed = "";
   let status = "";
   const listeners = new Set<() => void>();
@@ -64,17 +66,20 @@ export function createDeviceSpeaker(): Speaker {
     loading = mine;
     tell(`Getting ${model.name} ready… Your device’s own voice reads the questions meanwhile.`);
     const progress = (loaded: number, total: number) => { if (loading === mine) tell(`Downloading ${model.name}: ${mb(loaded)} of ${mb(total)} MB. Your device’s own voice reads the questions meanwhile.`); };
-    void (async () => {
-      while (!has(wanted)) {
+    last = last.then(async () => {
+      while (loading === mine && !has(wanted)) {
         const next = wanted;
-        if (current) { await current.engine.add!(next, progress, signal); if (loading !== mine) return; current?.voices.add(next); continue; }
-        const engine = await model.open(next, progress, signal);
-        if (loading !== mine) { engine.dispose(); return; }
-        current = { model, engine, voices: new Set(engine.add ? [next] : model.voices.map((v) => v.id)) };
+        try {
+          if (current) { await current.engine.add!(next, progress, signal); if (loading === mine) current?.voices.add(next); continue; }
+          const engine = await model.open(next, progress, signal);
+          if (loading !== mine) { engine.dispose(); return; }
+          current = { model, engine, voices: new Set(engine.add ? [next] : model.voices.map((v) => v.id)) };
+        } catch (e) { if (loading !== mine || wanted === next) throw e; }   // (another voice of the model was chosen meanwhile: that one is tried)
       }
+      if (loading !== mine) return;
       loading = null;
       tell(readyNote(model.name));
-    })().catch((e: unknown) => {
+    }).catch((e: unknown) => {
       if (loading !== mine) return;   // another voice was chosen meanwhile
       loading = null;
       failed = wanted;
@@ -99,7 +104,8 @@ export function createDeviceSpeaker(): Speaker {
     engine.wav(job.text, job.voice, mine.ctl.signal).then(async (blob) => {
       if (!blob.size) throw tutorError("unavailable", "the clip is empty");
       const took = (performance.now() - from) / 1000;
-      job.resolve(blob);
+      if (job.dropped) throw tutorError("cancelled", "cancelled");
+      job.resolve(blob);   // (also one that was to give way, when its model could not stop half-way)
       // how fast each model is on this device: what the trial is about
       const length = await wavSeconds(blob);
       if (length && current?.engine === engine && !loading) tell(`${readyNote(model.name)} Its last reading: ${sec(length)} s of speech, made in ${sec(took)} s.`);
@@ -154,6 +160,10 @@ export function createDeviceSpeaker(): Speaker {
     rest() {
       for (const j of [...jobs]) drop(j);
       if (now) { now.job.dropped = true; now.ctl.abort(); }
+      // what is still downloading stops too; the files that are there stay
+      loading?.ctl.abort();
+      loading = null;
+      status = current ? status : "";
     },
   };
 }

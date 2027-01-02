@@ -3,7 +3,7 @@ import type { Progress } from "./files";
 
 /** A model that is ready: it makes one clip at a time, as a WAV file. */
 export interface Engine {
-  /** rejects with the code `cancelled` once `signal` aborts, and `unread` for a text it cannot say (the next one is asked again) */
+  /** once `signal` aborts it stops and rejects with the code `cancelled`, or, where it cannot stop half-way, ends as usual; rejects with `unread` for a text it cannot say (the next one is asked again) */
   wav(text: string, voice: string, signal: AbortSignal): Promise<Blob>;
   /** gets one more voice of the same model ready; absent when they all come with the model */
   add?(voice: string, progress: Progress, signal: AbortSignal): Promise<void>;

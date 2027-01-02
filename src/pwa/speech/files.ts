@@ -7,12 +7,12 @@ export const MODEL_CACHE = "speech-models-v1";
 
 export const ownFile = (u: string): string => new URL(u, location.href).href;
 
-export async function keepOwn(urls: string[]): Promise<void> {
+export async function keepOwn(urls: string[], signal?: AbortSignal): Promise<void> {
   const cache = await caches.open(OWN_CACHE);
   await Promise.all(urls.map(async (u) => {
     const url = ownFile(u);
     if (await cache.match(url)) return;
-    const res = await fetch(url);
+    const res = await fetch(url, { signal });
     if (!res.ok) throw new Error(`the app answered ${res.status}`);
     await cache.put(url, res);
   }));
@@ -41,16 +41,16 @@ export async function download(urls: string[], cacheName: string, progress: Prog
   let told = 0;
   await Promise.all(responses.map(async ([u, res], i) => {
     // kept from a clone, streamed beside the read that counts the bytes, as phonon-tts does itself
-    const kept = cache.put(u, res.clone());
+    const write = cache.put(u, res.clone());
     const reader = res.body!.getReader();
-    for (;;) {
+    const count = async () => { for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       got[i] += value.length;
       const loaded = got.reduce((a, b) => a + b, 0);
       if (total > 1e6 && loaded - told > 5e5) { told = loaded; progress(loaded, total); }
-    }
-    await kept;
+    } };
+    await Promise.all([write, count()]);
   }));
 }
 

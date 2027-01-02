@@ -16,9 +16,10 @@ export const mesm: DeviceModel = {
   group: "mesm-tts · 10 MB, then 6 MB a voice",
   voices: Object.entries(MESM_VOICES).map(([id, v]) => ({ id, name: v.name })),
   async open(voice, progress, signal) {
-    await Promise.all([get(voice, progress, signal), keepOwn([workerUrl, wasmUrl, relaxedWasmUrl])]);
+    await Promise.all([get(voice, progress, signal), keepOwn([workerUrl, wasmUrl, relaxedWasmUrl], signal)]);
     const worker = startWorker(workerUrl, { wasm: ownFile(wasmUrl), relaxed: ownFile(relaxedWasmUrl) });
-    try { await worker.ready(voice); } catch (e) { worker.dispose(); throw e; }
+    signal.addEventListener("abort", worker.dispose, { once: true });   // another model was chosen while this one starts
+    try { await worker.ready(voice); } catch (e) { worker.dispose(); throw e; } finally { signal.removeEventListener("abort", worker.dispose); }
     return {
       wav: worker.wav,
       async add(other, more, stop) { await get(other, more, stop); await worker.ready(other); },

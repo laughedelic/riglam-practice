@@ -210,7 +210,7 @@ const VOICE_SWITCH = () => <p class="pnoteline pnote3">Answer by voice is an exp
 function ReadPage() {
   const v = state.voice, list = voiceList(), rem = v.remote; hookVoices();
   // with the server's voices, "" (nothing chosen yet) is the first of them, and "best on this device" has a value of its own
-  const cur = v.voiceId || (rem ? serverId(rem.voices[0].id) : "");
+  const cur = (rem || !v.voiceId.startsWith(serverId("")) ? v.voiceId : "") || (rem ? serverId(rem.voices[0].id) : "");
   return <>
     <Intro>{READ_LEAD}</Intro>
     <Line title="Voice" sub={(rem ? (rem.local ? "Voices of the speech models on this device, then " : "Natural voices from the app’s server, then ") : "") + "this device’s English voices, by accent."}>

@@ -51,7 +51,8 @@ export function startApp(platform){
   state.chalOn=voiceOn(chal,!!platform.preview);
   try{ state.voice.hush=localStorage.getItem("rd-voice-hush")==="1"; }catch(e){}
   // The voice on this device (a speech model it downloads once) is off until switched on, and then the natural voices are off
-  try{ state.voice.local=localStorage.getItem("rd-voice-local")==="1"; }catch(e){}
+  // (and only where Experiments shows its switch: an imported setting must not start a download that cannot be switched off)
+  try{ state.voice.local=localStorage.getItem("rd-voice-local")==="1"&&(!!platform.preview||state.expShown); }catch(e){}
   if(state.voice.local) state.voice.natural=false;
   state.preview=!!platform.preview;
   startPath();
