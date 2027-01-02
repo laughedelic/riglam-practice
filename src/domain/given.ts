@@ -18,7 +18,7 @@ import { FIND_RELS } from "./find";
 import { askedFrom, instanceQuestion } from "./instance";
 import type { InstanceQuestion } from "./instance";
 import { wordsFor } from "./intro";
-import { nearShare, placeQuestionRows, plainRows, thingRows } from "./place";
+import { caseQuestionRows, nearShare, placeQuestionRows, plainRows, thingRows } from "./place";
 import type { PlaceQuestion, PlaceRow, PlaceThing } from "./place";
 import { cellExample, exampleStage } from "./reference";
 import { STAGES, catStage, itemKnown, itemStage, pairStage, topStage } from "./stages";
@@ -161,7 +161,8 @@ export function givenPlace(ix: DataIndex, thing: string, cats: readonly string[]
   }
   if (o.only) return given.length >= 2 ? { thing: t, rows: given } : null;
   const rng = o.rng ?? Math.random, size = o.size ?? 6;
-  const rows = placeQuestionRows(ix, t, rng, size, all, nearShare(top), plainRows(top, size)) ?? [];
+  // a thing of one case of cause and effect is asked about its case first, as a draw asks it (place.ts, caseQuestionRows)
+  const rows = (t.item?.role ? caseQuestionRows(ix, t.item, rng, size, all) : placeQuestionRows(ix, t, rng, size, all, nearShare(top), plainRows(top, size))) ?? [];
   const fixed = new Set(given.map((r) => r.cat));
   for (const g of given) {
     if (rows.some((r) => r.cat === g.cat)) continue;

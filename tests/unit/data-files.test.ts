@@ -26,9 +26,19 @@ test("every category label has a singular for the questions, unless it is a mass
   const mass = new Set(["matter", "external matter", "internal matter", "food", "furniture", "kitchenware"]);
   for (const c of readOpen().cats) for (const label of c.labels as string[]) {
     const one = singular(label);
-    if (mass.has(label)) expect(one, `${label} stays as it is`).toBe(label);
+    // a category about one thing ("causes of this clay pot") is said by its own phrase, once the page has the data (below)
+    if (c.listed) expect(c.phrases?.[0], `${label} has a phrase`).toMatch(/^an? /);
+    else if (mass.has(label)) expect(one, `${label} stays as it is`).toBe(label);
     else expect(one, `${label} has a singular`).toMatch(/^(an? |non-)/);
   }
+  const { state } = await import("../../src/app/state.js"), { makeIndex } = await import("../../src/ai-shared/lookup.ts");
+  const before = { DATA: state.DATA, CAT: state.CAT, ITEMIDX: state.ITEMIDX, ALIASIDX: state.ALIASIDX, LABELIDX: state.LABELIDX };
+  try {
+    Object.assign(state, makeIndex(readOpen()));
+    for (const c of readOpen().cats.filter((c: { listed?: boolean }) => c.listed)) for (const label of c.labels as string[]) expect(singular(label), label).toBe(c.phrases[0]);
+    expect(singular("pots")).toBe("a pot");
+    expect(singular("non-(pots)"), "a negation of one").toBe("a non-(pot)");
+  } finally { Object.assign(state, before); }
   expect(singular("metal things")).toBe("a metal thing");
   expect(singular("electric devices")).toBe("an electric device");
 });

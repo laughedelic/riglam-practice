@@ -53,8 +53,20 @@ export interface Cat {
    * ultimate truth at 9 on functional thing at 5)
    */
   named?: { term: string; words: string[]; st?: number }[];
-  /** the stage of the learning ladder (0 to 9) at which the category opens; none: from the start */
+  /** the stage of the learning ladder (0 to 15) at which the category opens; none: from the start */
   st?: number;
+  /**
+   * a set about one thing that the data spells out ("causes of this clay pot"): a thing is in it (`c`), stated to be outside it (the thing's
+   * `out`), and otherwise left open, as a name can leave a quality open (`standing`). Never judged by what is missing from it
+   */
+  listed?: boolean;
+  /** ids of the only categories this one is paired with, each a pair whose relation a source states; none: any (src/domain/universe.ts, judgeable) */
+  pairs?: string[];
+  /**
+   * the record key of the term stop that introduces the category and that its answers grade, for a category about one thing: a named term's
+   * ("ft:Cause" for "causes of this clay pot") or a term taught only of one thing ("of:Direct cause"; src/domain/intro.ts)
+   */
+  stop?: string;
 }
 
 /** An everyday or Dudra example with the categories it belongs to. */
@@ -72,10 +84,21 @@ export interface Item {
   nosubject?: boolean;
   /** a thing only the course's terms name (uncomposed space): the syllogism drill leaves it out of the everyday level */
   dudraOnly?: boolean;
-  /** the stage of the learning ladder (0 to 9) at which a newcomer knows the thing; none: from the start */
+  /** the stage of the learning ladder (0 to 15) at which a newcomer knows the thing; none: from the start */
   st?: number;
   /** ids of the everyday categories its name leaves open ("a chair" may be wooden or red): it is never used to show or to refuse them */
   may?: string[];
+  /** ids of the categories it is stated to be outside of, where not being listed in one says nothing: a `listed` category, and any everyday category for a `role` thing */
+  out?: string[];
+  /**
+   * a thing named by its part in one case of cause and effect ("the clay which is a cause of this clay pot"): its name says nothing of its color
+   * or material, so an everyday category holds it or keeps it out only by statement (`c`, `out`), and it is drawn only for pairs with a `listed` category
+   */
+  role?: boolean;
+  /** the grounds in plain words: for these categories, why the thing is in or outside them ("Nothing comes between it and this clay pot: a direct cause.") */
+  why?: [cats: string[], sentence: string][];
+  /** what a learner writes for a `role` thing inside its own case, without "the" ("clay", "potter", "shards"): taken for it only in a pair with a category of the case that states it (`matchFor`) */
+  short?: string[];
 }
 
 export interface DrillData {

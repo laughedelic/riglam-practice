@@ -5,7 +5,7 @@ import { guidance } from "../practice/guided.ts";
 import { render, top0 } from "../shell/render.js";
 import { drawPlace, gradePlace, placeGrade } from "../../domain/place.ts";
 import { timeUpView } from "../../domain/sprint.ts";
-import { gradeTerms, openNow, unmetNow } from "../practice/stops.ts";
+import { askedTerm, gradeTerms, openNow, unmetNow } from "../practice/stops.ts";
 import { shareNow, stageStep } from "../practice/stage-offer.ts";
 import { ownAttempt } from "../practice/given.ts";
 
@@ -121,7 +121,7 @@ function finishThing(picked){
   u.grade=placeGrade(s1,null); u.step=1; u.checked=true;
   const doc=/** @type {import("../types.ts").CategoriesDoc} */({pairId:docId(),mode:"categories",thing:q.thing.n,level:q.thing.ex?q.thing.ex.lv:1,stage:q.thing.st,
     rows:u.g1.rows.map(r=>({cat:r.cat,yes:r.answer,said:r.picked})),s1,grade:u.grade,ask:u.ask,...(u.ranOut?{timeout:true}:{}),at:new Date().toISOString()});
-  gradeTerms(doc.rows.map(r=>({cat:r.cat,ok:r.yes===r.said})));     // each row grades its category's term (practice/stops.ts)
+  gradeTerms(doc.rows.map(r=>({cat:askedTerm(r.cat),ok:r.yes===r.said})));     // each row grades its category's term (practice/stops.ts)
   stageStep("categories",q.thing.st,u.grade==="ok");     // the run towards an offer of the stages, and the offer when one is due (practice/stage-offer.ts)
   render(); top0();
   // (kept also where nothing is stored: persist() tells the giver of a given question, and writes only where there is storage)

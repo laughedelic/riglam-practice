@@ -1,14 +1,14 @@
 // The progression in the Path's top bar: a back chevron where the station diamond was, and after the exercise's name a ring with the stage in it: a
 // segment for each new term of the stage, or, on a stage without (and here, where the test devices have every term settled: tests/support/test.js), the
-// run of right answers towards the next stage (below stage 9, the ladder's last, which shows its terms). A tap on the ring opens the Progression sheet (a page of the practice options):
-// the stage, its new terms with their marks, the nine stages' rings and the links to the Progression page. While it is open the top bar keeps the name and the ring, pressed,
+// run of right answers towards the next stage (below stage 12, the ladder's last, which shows its terms). A tap on the ring opens the Progression sheet (a page of the practice options):
+// the stage, its new terms with their marks, the twelve stages' rings and the links to the Progression page. While it is open the top bar keeps the name and the ring, pressed,
 // and the options button is the close; Back and the close shut it (src/app/path/progress.tsx).
 import { test, expect } from "../../support/test.js";
 
 const setup = () => {
   window.__riglamTest = (t) => { window.__t = t; };
 
-  if (localStorage.getItem("rd-stages") === null) localStorage.setItem("rd-stages", "0,1,2,3,4,5,6,7,8");     // below the ladder's last stage, where the ring shows its terms
+  if (localStorage.getItem("rd-stages") === null) localStorage.setItem("rd-stages", "0,1,2,3,4,5,6,7,8,9,10,11");     // below the ladder's last stage, where the ring shows its terms
 };
 const ring = (page) => page.locator("#path .ptb .pring");
 const sheet = (page) => page.locator("#path .psheet.on");
@@ -70,12 +70,12 @@ test("a tap on the ring opens the Progression sheet under it, the ring stays and
   await expect(ring(page)).toHaveClass(/\bon\b/);
   await expect(ring(page)).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#path .ptb .pib")).toHaveCount(2);
-  // the stage by its name, what leads on (a run, here: every term of the test devices is settled), the nine stages' rings; how the stages work is on the page
+  // the stage by its name, what leads on (a run, here: every term of the test devices is settled), the twelve stages' rings; how the stages work is on the page
   await expect(sheet(page).locator(".tup-lead")).toHaveText("Manifest and hidden");
-  await expect(sheet(page)).toContainText("Stage 9 is reached after five right answers in a row on what is new.");
+  await expect(sheet(page)).toContainText("Stage 12 is reached after five right answers in a row on what is new.");
   await expect(sheet(page).locator(".tup-bul")).toHaveCount(0);
-  const rings = sheet(page).getByRole("group", { name: "The stages: stage 8 of 9" });
-  await expect(rings.locator(".tup-rg")).toHaveCount(9);
+  const rings = sheet(page).getByRole("group", { name: "The stages: stage 11 of 12" });
+  await expect(rings.locator(".tup-rg")).toHaveCount(12);
   await expect(sheet(page).locator(".sback"), "no list under it to go back to").toHaveCount(0);
   // the ring shuts it again
   await ring(page).click();

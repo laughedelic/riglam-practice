@@ -1,6 +1,6 @@
 // The Difficulty section of the Progression page on the Path (src/app/path/difficulty.tsx), above the stages: the pace of the new terms, the negations and the
-// depth, each a line with its choice; the negations open from stage 2 and the depth from stage 9, the last of the ladder. Depth puts on the stages after it
-// (src/domain/stages.ts, LADDER_TOP), which the page does not list as stages, and a result offers its first layer once each term of stage 9 is right.
+// depth, each a line with its choice; the negations open from stage 2 and the depth from stage 12, the last of the ladder. Depth puts on the stages after it
+// (src/domain/stages.ts, LADDER_TOP), which the page does not list as stages, and a result offers its first layer once each term of stage 12 is right.
 import { test, expect } from "../../support/test.js";
 
 const ORDER = ["mi", "3ab", "3ba", "4", "con"];
@@ -18,10 +18,10 @@ const open = async (page, stagesOn) => {
   await expect(exercise(page)).toHaveCount(5);
   await page.locator(".tstn").click();
   await rings(page).first().click();
-  await expect(stages(page)).toHaveCount(10);
+  await expect(stages(page)).toHaveCount(13);
 };
 
-test("the Difficulty section above the stages: the pace is kept, the negations wait for stage 2 and the depth for stage 9", async ({ page }) => {
+test("the Difficulty section above the stages: the pace is kept, the negations wait for stage 2 and the depth for stage 12", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await open(page, "0");
@@ -36,7 +36,7 @@ test("the Difficulty section above the stages: the pace is kept, the negations w
   // at stage 0 neither the negations nor the depth can be set yet
   await expect(diff(page).getByRole("group", { name: "Negations" })).toHaveCount(0);
   await expect(diff(page).getByRole("switch", { name: /^Brackets/ })).toHaveCount(0);
-  await expect(diff(page).locator(".pdiff-wait")).toHaveText(["From stage 2.", "From stage 9."]);
+  await expect(diff(page).locator(".pdiff-wait")).toHaveText(["From stage 2.", "From stage 12."]);
   // the pace stays as chosen when the page is opened again
   await page.locator(".tstn").click();
   await rings(page).first().click();
@@ -44,24 +44,24 @@ test("the Difficulty section above the stages: the pace is kept, the negations w
   expect(errors).toEqual([]);
 });
 
-test("at stage 9 depth is set in the Difficulty section: one layer puts stage 10 on, the ladder stays stages 0 to 9, and Off takes it away", async ({ page }) => {
-  await open(page, "0,1,2,3,4,5,6,7,8,9");
-  await expect(stagesNote(page)).toContainText("stage 9 of 9");
+test("at stage 12 depth is set in the Difficulty section: one layer puts stage 13 on, the ladder stays stages 0 to 12, and Off takes it away", async ({ page }) => {
+  await open(page, "0,1,2,3,4,5,6,7,8,9,10,11,12");
+  await expect(stagesNote(page)).toContainText("stage 12 of 12");
   const depth = diff(page).getByRole("group", { name: "Depth" });
   await expect(depth.getByRole("button", { name: "Off" })).toHaveAttribute("aria-pressed", "true");
   await depth.getByRole("button", { name: "One layer" }).click();
   await expect(depth.getByRole("button", { name: "One layer" })).toHaveAttribute("aria-pressed", "true");
-  expect(await page.evaluate(() => localStorage.getItem("rd-stages"))).toBe("0,1,2,3,4,5,6,7,8,9,10");
-  await expect(stages(page)).toHaveCount(10);
-  await expect(stagesNote(page)).toContainText("stage 9 of 9");
+  expect(await page.evaluate(() => localStorage.getItem("rd-stages"))).toBe("0,1,2,3,4,5,6,7,8,9,10,11,12,13");
+  await expect(stages(page)).toHaveCount(13);
+  await expect(stagesNote(page)).toContainText("stage 12 of 12");
   await depth.getByRole("button", { name: "Off" }).click();
-  expect(await page.evaluate(() => localStorage.getItem("rd-stages"))).toBe("0,1,2,3,4,5,6,7,8,9");
+  expect(await page.evaluate(() => localStorage.getItem("rd-stages"))).toBe("0,1,2,3,4,5,6,7,8,9,10,11,12");
 });
 
 test("on the Path the first layer of depth is offered on a result, not brought by a station, and taken with a tap", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
-    localStorage.setItem("rd-stages", "0,1,2,3,4,5,6,7,8,9");
+    localStorage.setItem("rd-stages", "0,1,2,3,4,5,6,7,8,9,10,11,12");
     localStorage.setItem("rd-stage-run", JSON.stringify({ up: 4.5, down: 0, told: true }));     // one more right answer, at any stage, completes the run
     window.__riglamTest = (t) => { window.__t = t; };
   });
@@ -76,9 +76,9 @@ test("on the Path the first layer of depth is offered on a result, not brought b
   await station(page).click();
   await expect.poll(() => page.evaluate(() => window.__t.ui.checked)).toBe(true);
   const offer = page.getByRole("group", { name: "Depth" });
-  await expect(offer).toContainText("Every term of stage 9 is right. Try chains of reasoning?");
+  await expect(offer).toContainText("Every term of stage 12 is right. Try chains of reasoning?");
   await expect(station(page)).not.toHaveAccessibleName(/new stage/);
   await offer.getByRole("button", { name: "Try chains" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Depth: one layer" })).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem("rd-stages"))).toBe("0,1,2,3,4,5,6,7,8,9,10");
+  expect(await page.evaluate(() => localStorage.getItem("rd-stages"))).toBe("0,1,2,3,4,5,6,7,8,9,10,11,12,13");
 });

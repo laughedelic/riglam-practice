@@ -10,12 +10,14 @@
 
 import { SYNC_COLLECTIONS } from "../account/protocol";
 import { canon, stampOf } from "../account/sync";
+import { fromNineStages } from "../domain/stages";
 import type { Db, Doc } from "../platform/types";
 
 export { stampOf };
 
 export const FORMAT = "riglam-practice-data";
-export const VERSION = 1;
+/** 2: the stages in `rd-stages` are numbered on the ladder of twelve stages (src/domain/stages.ts, LADDER). A file of version 1 has them on the ladder of nine, and is renumbered as it is read. */
+export const VERSION = 2;
 
 /** Device-only keys of What's new (the newest item this device has shown, and whether the next start opens it; src/app/path/news.tsx): not carried by export and import. */
 export const NEWS_KEYS = ["rd-news-seen", "rd-news-open"] as const;
@@ -103,6 +105,9 @@ export function parseDataFile(text: string): DataFile {
     if (!("rd-quorum" in preferences)) preferences["rd-quorum"] = preferences["rd-lab"];
     delete preferences["rd-lab"];
   }
+  // A file of version 1 numbers its stages on the ladder of nine: 7 to 12 are 10 to 15 since causes and effects became stages 7 to 9
+  // (src/domain/stages.ts, fromNineStages). Its `progress` document needs nothing here: it says its own numbering, and the page renumbers it when it takes it.
+  if (raw.version < 2 && "rd-stages" in preferences) preferences["rd-stages"] = fromNineStages(preferences["rd-stages"]).join(",");
   return {
     format: FORMAT,
     version: raw.version,

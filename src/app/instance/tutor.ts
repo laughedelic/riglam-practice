@@ -33,7 +33,7 @@ export function instanceView(u: any): InstanceAnswerView {
 
 /** Claude's verdict on an open answer, read from its lines: the result, the screen and the kept answer take it. Whether anything changed. */
 function applyCheck(u: any, q: InstanceQuestion, text: string): boolean {
-  const next = applyInstanceVerdict(q, u.ir as InstanceResult, text);
+  const next = applyInstanceVerdict(q, u.ir as InstanceResult, text, ix());
   if (!next) return false;
   u.ir = next;
   const doc = u.doc;

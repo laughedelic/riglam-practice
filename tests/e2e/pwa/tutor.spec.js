@@ -4,7 +4,7 @@
 // tutor's words (the note under an example, the wait, the conversation) is also looked at in path.spec.js.
 import { test as plain } from "@playwright/test";
 import { test, expect } from "../../support/test.js";
-import { answerFirst, explainChoice, ready, overflow, keyField, enterKey } from "../../support/page.js";
+import { answerFirst, explainChoice, ready, overflow, keyField, enterKey, withoutCauses } from "../../support/page.js";
 import { dataKey, serveCourse, withCourse } from "../../support/data-key.js";
 import { checkProof } from "../../../src/ai/proof.ts";
 
@@ -34,6 +34,7 @@ const explain = (page) => explainChoice(page);
 const answerText = (page) => page.locator(".wtext");
 /** The page with the server and one answer checked (the first relation, the examples left to Claude); Explain is not taken yet. */
 const open = async (page, setup) => {
+  if (setup?.tutor) await withoutCauses(page);   // the spec says what the tutor's lines are
   const asked = await server(page, setup);
   await page.goto("/");
   await ready(page);

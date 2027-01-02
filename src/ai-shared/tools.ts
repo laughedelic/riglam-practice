@@ -44,8 +44,14 @@ export function tutorTools(ix: DataIndex, examples?: ExampleIndex | null): Tutor
      execute:(input)=>{
        const thing=(input as {thing?: unknown}|null|undefined)?.thing;
        const it=matchItem(ix,thing), exact=!!it&&!!matchItem(ix,thing,true);
+       // A thing named by its part in one case ("the clay which is a cause of this clay pot") is in a category only where the sources state it:
+       // what they state it is not comes with it, and so do their grounds, in plain words (Item.out, Item.why).
+       const about=(cs: readonly string[]|undefined)=>(cs??[]).filter(c=>ix.CAT[c]?.listed).map(c=>ix.CAT[c].labels[0]);
        if(it&&exact) return {found:true, item:it.n, existent:!it.ne, dudra_type:it.t, chain:(ix.DATA.chains[it.t]||[it.t]).join(" > "), categories:it.c.map(c=>ix.CAT[c].labels[0]),
-         ...(it.may?.length?{name_leaves_open:it.may.map(c=>ix.CAT[c].labels[0])}:{})};
+         ...(it.may?.length?{name_leaves_open:it.may.map(c=>ix.CAT[c].labels[0])}:{}),
+         ...(it.role&&about(it.out).length?{stated_not_to_be_in:about(it.out)}:{}),
+         ...(it.why?.length?{stated_in_the_sources:it.why.map(([,why])=>why)}:{}),
+         ...(it.role?{note:"This thing is named by its part in one case. Only what the sources state of it counts: any other quality of it (its color, shape, material) and any category about another thing is open, and you do not settle it."}:{})};
        const refs=examples?matchExamples(examples,thing):[];
        // Words that name a list item only through an alias ("an apple" for "a red apple") are shorter than the item: its type and chain hold,
        // its name and its other categories and details (color, shape, material, temperature) are not what was asked about, as in the card

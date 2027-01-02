@@ -3,7 +3,7 @@
 // server with routes: what the page sends, how a cell it learns about reads, that the explanation is then asked only about the rest, and that a
 // server that does not answer leaves everything as it was.
 import { test, expect } from "../../support/test.js";
-import { answerFirst, explainChoice, openSettings, ready, roadmap } from "../../support/page.js";
+import { answerFirst, explainChoice, openSettings, ready, roadmap, withoutCauses } from "../../support/page.js";
 import { dataKey, withCourse } from "../../support/data-key.js";
 import { checkProof } from "../../../src/ai/proof.ts";
 
@@ -39,6 +39,7 @@ async function server(page, { health = { ok: true, tutor: "on", known: "on" }, k
 
 const open = async (page, setup, { autoExplain = "0", text, before } = {}) => {
   await page.addInitScript((v) => { window.__riglamTest = (t) => { window.__t = t; }; localStorage.setItem("rd-autoexplain", v); }, autoExplain);
+  await withoutCauses(page);
   if (before) await before(page);
   const asked = await server(page, setup);
   await page.goto("/");
