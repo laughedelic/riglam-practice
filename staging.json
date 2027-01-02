@@ -1,0 +1,37 @@
+{
+  "base": "main",
+  "baseSha": "d89cede5653fae8018bdde6af19bab3217650cf0",
+  "inputs": [
+    "264@be36e130adb5e1e73e2db58b86b87214128c6b2d",
+    "276@83a4949038f04ab79d3ec3e4dc7786e4a79f2ccf<264",
+    "270@7658018e6cf2157b05758893026988b98c95f045"
+  ],
+  "branches": [
+    "claude/project-thread-6oh5ra",
+    "claude/project-thread-0kfv38",
+    "claude/project-thread-luxuzm"
+  ],
+  "pulls": [
+    {
+      "number": 264,
+      "branch": "claude/project-thread-6oh5ra",
+      "sha": "be36e130adb5e1e73e2db58b86b87214128c6b2d",
+      "title": "feat: three stages on causes and effects",
+      "news": "Causes and effects: three new stages, 7 to 9, with questions about one thing at a time; the stages on minds are now 10 to 12."
+    },
+    {
+      "number": 276,
+      "branch": "claude/project-thread-0kfv38",
+      "sha": "83a4949038f04ab79d3ec3e4dc7786e4a79f2ccf",
+      "title": "feat: non-associated factors at stage 5, and the clay pot's causes with forms",
+      "news": "Neither matter nor mind, earlier: non-associated compositional factors come at stage 5, with a day and a year as new examples, and the clay pot's causes and effects are also compared with forms."
+    },
+    {
+      "number": 270,
+      "branch": "claude/project-thread-luxuzm",
+      "sha": "7658018e6cf2157b05758893026988b98c95f045",
+      "title": "feat: voice on this device (three small models on trial) as an experiment"
+    }
+  ],
+  "skipped": []
+}
