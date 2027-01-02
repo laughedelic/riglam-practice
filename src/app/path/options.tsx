@@ -213,9 +213,10 @@ function ReadPage() {
   const cur = v.voiceId || (rem ? serverId(rem.voices[0].id) : "");
   return <>
     <Intro>{READ_LEAD}</Intro>
-    <Line title="Voice" sub={(rem ? (rem.local ? "Voices of the speech model on this device, then " : "Natural voices from the app’s server, then ") : "") + "this device’s English voices, by accent."}>
+    <Line title="Voice" sub={(rem ? (rem.local ? "Voices of the speech models on this device, then " : "Natural voices from the app’s server, then ") : "") + "this device’s English voices, by accent."}>
       <span class="pvline2"><select class="psel" aria-label="Voice" value={cur} onChange={(e) => setVoice("voiceId", (e.currentTarget as HTMLSelectElement).value)}>
-        {rem ? <optgroup label={rem.local ? "Speech model on this device" : "Natural voices · online"}>{rem.voices.map((x: { id: string; name: string }, i: number) => <option value={serverId(x.id)}>{x.name + (i === 0 ? " · recommended" : "")}</option>)}</optgroup> : null}
+        {rem ? [...new Set(rem.voices.map((x) => x.group))].map((g) => <optgroup label={g ?? "Natural voices · online"}>
+          {rem.voices.filter((x) => x.group === g).map((x) => <option value={serverId(x.id)}>{x.name + (!rem.local && x === rem.voices[0] ? " · recommended" : "")}</option>)}</optgroup>) : null}
         <option value={rem ? BEST : ""}>{"Best on this device" + (list[0] ? " (" + list[0].name + ")" : "")}</option>
         {voiceGroups(list).map((g: { accent: string; voices: { id: string; name: string; lang: string; local: boolean }[] }) => <optgroup label={g.accent}>
           {g.voices.map((x) => <option value={x.id}>{x.name + " · " + x.lang + (x.local ? "" : " · online")}</option>)}</optgroup>)}

@@ -64,13 +64,13 @@ export default defineConfig({
       includeAssets: [`${iconDir}/icon.svg`, `${iconDir}/apple-touch-icon.png`],
       workbox: {
         globPatterns: ["**/*.{js,css,html,json,woff2,png,svg,ico}"],
-        globIgnores: ["**/build.json", ...(iconDir === "icons" ? ["icons/preview/**"] : ["icons/*.png", "icons/*.svg"])], // build.json is fetched from the network on purpose: it is how the page finds out that a newer build is out
+        globIgnores: ["**/build.json", "assets/{mesm,kale}.worker-*.js", ...(iconDir === "icons" ? ["icons/preview/**"] : ["icons/*.png", "icons/*.svg"])], // build.json is fetched from the network on purpose: it is how the page finds out that a newer build is out
         navigateFallback: "index.html",
         navigateFallbackDenylist: [/^\/api\//], // the server's paths are the server's, also when opened in a tab
         cleanupOutdatedCaches: true,
         skipWaiting: true, // a new worker takes over at once: one that waits for every page to close never gets its turn on a phone
-        // The speech model's WebAssembly (src/pwa/phonon.ts, about 5 MB each) is fetched only by a device that switched the voice on, and then kept, so that it reads offline
-        runtimeCaching: [{ urlPattern: /\/assets\/phonon_tts[\w-]*\.wasm$/, handler: "CacheFirst", options: { cacheName: "phonon-wasm", expiration: { maxEntries: 4 } } }],
+        // The speech models' WebAssembly and the workers of two of them (src/pwa/speech) are fetched only by a device that switched the voice on, and then kept, so that it reads offline
+        runtimeCaching: [{ urlPattern: /\/assets\/(?:(?:phonon_tts|pdn|ort-wasm)[\w-]*(?:\.[\w-]+)*\.wasm|(?:mesm|kale)\.worker-[\w-]+\.js)$/, handler: "CacheFirst", options: { cacheName: "phonon-wasm", expiration: { maxEntries: 12 } } }],
       },
       manifest: {
         id: "./",

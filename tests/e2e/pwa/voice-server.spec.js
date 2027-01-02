@@ -237,7 +237,7 @@ test("and at the stop of a new term, which comes before the question: the pair i
   expect(texts()).toHaveLength(had.length);
 });
 
-/* ---------- the voice on this device (src/pwa/phonon.ts): a small speech model, downloaded once; here its download is refused, as offline ---------- */
+/* ---------- the voice on this device (src/pwa/device-voice.ts): small speech models, downloaded once; here its download is refused, as offline ---------- */
 test("the voice on this device is an experiment of its own: switching it on switches the natural voices off and lists its voices, and while it cannot be downloaded the device's voice reads", async ({ page }) => {
   const { google } = await serverVoices(page);
   await page.route(/huggingface\.co/, (route) => route.abort());
@@ -256,7 +256,9 @@ test("the voice on this device is an experiment of its own: switching it on swit
   expect(await page.evaluate(() => [localStorage.getItem("rd-voice-local"), localStorage.getItem("rd-voice-natural")])).toEqual(["1", "0"]);
   await goTo(page, "Pervasions");
   await openReadPage(page);
-  await expect(voiceSelect(page).locator("optgroup").first()).toHaveAttribute("label", "Speech model on this device");
+  await expect(voiceSelect(page).locator("optgroup").first()).toHaveAttribute("label", /^Phonon/);
+  await expect(voiceSelect(page).locator("optgroup").nth(1)).toHaveAttribute("label", /^mesm-tts/);
+  await expect(voiceSelect(page).locator("optgroup").nth(2)).toHaveAttribute("label", /^kale-tts/);
   await expect(voiceSelect(page).locator("option", { hasText: "Easton" })).toHaveCount(1);
   await expect(voiceSelect(page).locator("option", { hasText: "Charon" })).toHaveCount(0);
   await voiceSelect(page).selectOption("server:bXwrkHhURL1VFJdG");   // Hadley; choosing // reads the sample

@@ -12,7 +12,7 @@
 //   known   what that server learned of examples from earlier checks (./tutor.ts), when it answers from it (a Preview) and this device has the Magic Key
 //   shares  whether that server keeps the examples the tutor checked, when this device has the Magic Key (the one-time dialog and the switch in Settings)
 //   speak   natural voices for reading aloud, made by the app's own server (./speak.ts), when it says it has them and this device has the Magic Key
-//   deviceVoice voices made by a small speech model on this device (./phonon.ts), where the browser can run it
+//   deviceVoice voices made by small speech models on this device (./device-voice.ts), where the browser can run it
 //   reports flags sent to the app's own server (./reports.ts), when it takes them and this device has the Magic Key
 //   account optional sign-in with a passkey and a server copy of the documents (./account.ts), when the server has accounts on
 //   updates the service worker's new versions: checked in the background, started from the toast, the menu or Settings (./updates.ts)
@@ -31,7 +31,7 @@ import { createLocalDb } from "./local-db";
 import { createReports, withdrawLater } from "./reports";
 import { createKnown, createTutor, serverSays, type ServerSays } from "./tutor";
 import { createSpeaker } from "./speak";
-import { createDeviceSpeaker, deviceVoicePossible } from "./phonon";
+import { createDeviceSpeaker, deviceVoicePossible } from "./device-voice";
 import { takeLinkKey, storedKey, storeKey, forgetKey, keyDeclined, declineKey, allowKey, takeKey, markKeyChanged, takeKeyChanged, KEY_CHANGED_TEXT } from "./unlock";
 
 const storage = createStorageWatch();

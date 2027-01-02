@@ -135,8 +135,8 @@ function remoteVoice(){
   const id=v.voiceId.slice(SERVER.length), voice=(r.voices.find(x=>x.id===id)||r.voices[0]).id;
   return {key:voice,clip:(text,signal,ahead)=>r.clip(text,voice,{signal,ahead}),hurry:(text,signal)=>{ if(r.hurry) r.hurry(text,voice,signal); },failed:why=>{
     if(v.remote!==r) return;      // told late, after a switch to other voices: it says nothing about those
-    // the voice on this device is still downloading, or a clip was given up on: the device's own voice reads this one, and the next is asked again
-    if(r.local&&why&&(why.code==="loading"||why.code==="cancelled")) return;
+    // the voice on this device is still downloading, a clip was given up on, or the question has a word it cannot say: the device's own voice reads this one, and the next is asked again
+    if(r.local&&why&&(why.code==="loading"||why.code==="cancelled"||why.code==="unread")) return;
     const until=why&&why.code==="rate_limited"&&why.resetsAt?Date.parse(why.resetsAt):NaN;
     v.remoteUntil=Date.now()+(why&&why.code==="rate_limited"?(until>Date.now()?Math.min(until-Date.now(),6*3600e3):3600e3):why&&why.code==="not_granted"?3600e3:3*60e3);
     v.remoteWhy=why&&why.code==="rate_limited"?"limit":why&&why.code==="not_granted"?"key":"away";
@@ -975,6 +975,7 @@ export function setVoice(k,val){
   if(k==="answer"&&v.paused){ v.paused=false; if(!v.pend) letGo("fresh"); }
   try{ localStorage.setItem(KEYS[k],k==="read"||k==="atResult"?(val?"1":"0"):String(val)); }catch(e){}
   if(k==="read"||k==="answer") keepOwn(k,val);   // each exercise keeps its own (practice/per-exercise.ts)
+  if(k==="voiceId"&&v.local&&val.startsWith(SERVER)){ v.remoteUntil=0; v.remoteWhy=""; watchLocal(); }   // another voice may need another model, and the trouble of the one before says nothing about it
   render();
   if(k==="read"&&val) armVoice();
   if((k==="read"&&val)||k==="voiceId"||k==="rate") readOut(SAMPLE);
@@ -1019,10 +1020,11 @@ export function setLocal(on){
 export function watchLocal(){
   const d=state.voice.onDevice;
   if(!d) return;
-  if(!state.voice.localWatched&&d.onStatus){ state.voice.localWatched=true; d.onStatus(()=>{ if(state.voice.local) render(); }); }
-  if(d.prepare) d.prepare();
+  if(!state.voice.localWatched&&d.onStatus){ state.voice.localWatched=true; d.onStatus(()=>{ if(state.voice.local) refreshPath(); }); }
+  const id=state.voice.voiceId;
+  if(d.prepare) d.prepare(id.startsWith(SERVER)?id.slice(SERVER.length):undefined);
 }
-const LOCAL_NOTE="Read aloud with a small speech model that runs on this device (Phonon by Gradium, English only). It is downloaded once from Hugging Face, about 65 MB; after that it needs no connection, and what it reads is never sent anywhere.";
+const LOCAL_NOTE="Read aloud with a small speech model that runs on this device (English only). Three are on trial: Phonon (65 MB), mesm-tts (10 MB) and kale-tts (100 MB); Phonon reads until you choose another voice under Read aloud in the Practice options. Each is downloaded once from Hugging Face, when it is chosen; after that it needs no connection, and what it reads is never sent anywhere.";
 /** Off, what the switch does; on, where the model stands (downloading, ready, or why it could not start). */
 export const localNote=()=>{ const d=state.voice.onDevice, s=state.voice.local&&d&&d.status?d.status():""; return s||LOCAL_NOTE; };
 export const localAvailable=()=>!!state.voice.onDevice;
@@ -1054,7 +1056,7 @@ export const voicePending=()=>enabled()&&!!state.voice.pend&&!(state.voice.pend.
 export const serverId=id=>SERVER+id;
 export const BEST="best";
 /** The words about the natural voices on the Voice page, when the server has some. */
-export const LOCAL_VOICE_NOTE="The voice on this device is made by a small speech model, downloaded once and kept on the device; it reads without a connection. Until it is ready, or when it cannot read, your device’s own voice reads instead.";
+export const LOCAL_VOICE_NOTE="The voices on this device are made by small speech models. Choosing a voice downloads its model once and keeps it on the device; it then reads without a connection. Until it is ready, or when it cannot read, your device’s own voice reads instead.";
 export const REMOTE_NOTE="The natural voices are made by Google\u2019s text-to-speech from the words of each question, which this app\u2019s server sends there and does not keep. When there is no connection, or the day\u2019s limit for them is used up, your device\u2019s voice reads instead.";
 /** The voices by accent, American and British first. */
 export function voiceGroups(list){

@@ -1,20 +1,42 @@
-// The voice on this device (src/pwa/phonon.ts), with a stand-in for the download and for the phonon-tts package.
+// The voice on this device (src/pwa/device-voice.ts), with stand-ins for the download, the phonon-tts package and the other models' workers.
 import { beforeEach, expect, test, vi } from "vitest";
 
 const synthWav = vi.fn(), dispose = vi.fn(), load = vi.fn(async () => ({ synthWav, dispose }));
 vi.mock("phonon-tts", () => ({ PhononTTS: { load: () => load() } }));
-import { createDeviceSpeaker } from "../../src/pwa/phonon";
+import { createDeviceSpeaker } from "../../src/pwa/device-voice";
+import { pieces, sayable, sentencesOf } from "../../src/pwa/speech/mesm-text";
+import { toWav } from "../../src/pwa/speech/wav";
+import { kaleWords, soundsOf } from "../../src/pwa/speech/words";
 
+/** The workers of mesm-tts and kale-tts: each answers every request at once, a reading with a WAV file of one second. */
+class FakeWorker {
+  static made: FakeWorker[] = [];
+  static fail = "";
+  asked: { id: number; voice: string; text?: string }[] = [];
+  gone = false;
+  onmessage: ((e: { data: unknown }) => void) | null = null;
+  constructor(public url: string) { FakeWorker.made.push(this); }
+  postMessage(m: { id: number; voice: string; text?: string }) {
+    this.asked.push(m);
+    queueMicrotask(() => this.onmessage?.({ data: FakeWorker.fail ? { id: m.id, error: "no", code: FakeWorker.fail } : m.text === undefined ? { id: m.id } : { id: m.id, wav: toWav(new Float32Array(24000), 24000) } }));
+  }
+  terminate() { this.gone = true; }
+}
 let online = true;
+let fetched: string[] = [];
 let kept: string[] = [];
 beforeEach(() => {
   online = true;
   kept = [];
+  fetched = [];
+  FakeWorker.made = [];
+  FakeWorker.fail = "";
+  vi.stubGlobal("Worker", FakeWorker);
   load.mockClear();
   synthWav.mockReset();
   vi.stubGlobal("caches", { open: async (name: string) => ({ match: async () => undefined, put: async (u: string) => void kept.push(name + " " + u) }) });
   vi.stubGlobal("location", { href: "https://app.test/" });
-  vi.stubGlobal("fetch", async () => { if (!online) throw new Error("Failed to fetch"); return new Response("x"); });
+  vi.stubGlobal("fetch", async (u: string) => { fetched.push(u); if (!online) throw new Error("Failed to fetch"); return new Response("x"); });
 });
 const until = async (ok: () => boolean) => { await vi.waitFor(() => { if (!ok()) throw new Error("not yet"); }); };
 
@@ -119,4 +141,87 @@ test("switched off, nothing more is made, and it reads again when asked", async 
   expect(made).toEqual(["a"]);
   const c = s.clip("c", "", {});
   await until(() => made.length === 2); end(); expect(await (await c).text()).toBe("c");
+});
+
+const withStatus = (s: ReturnType<typeof createDeviceSpeaker>, part: string) => until(() => s.status!().includes(part));
+
+test("only the model of the chosen voice is downloaded, and another one takes its place in memory", async () => {
+  const s = createDeviceSpeaker();
+  s.prepare!("mesm-edwin");
+  await withStatus(s, "Ready: mesm-tts");
+  expect(fetched.filter((u) => u.includes("huggingface")).every((u) => u.includes("/mesm-tts/"))).toBe(true);
+  expect(fetched.some((u) => u.endsWith("edwin.pdn"))).toBe(true);
+  expect(fetched.some((u) => u.endsWith("hadley.pdn"))).toBe(false);
+  expect(load).not.toHaveBeenCalled();
+  expect((await s.clip("Hello.", "mesm-edwin", {})).type).toBe("audio/wav");
+  await withStatus(s, "1.0 s of speech");
+  s.prepare!("kale-jack");
+  expect(FakeWorker.made[0].gone).toBe(true);
+  await expect(s.clip("Hello.", "kale-jack", {})).rejects.toMatchObject({ code: "loading" });
+  await withStatus(s, "Ready: kale-tts");
+  expect(FakeWorker.made).toHaveLength(2);
+  // a clip asked for late with the voice before does not bring its model back
+  await expect(s.clip("Hello.", "mesm-edwin", {})).rejects.toMatchObject({ code: "cancelled" });
+  expect(FakeWorker.made).toHaveLength(2);
+});
+
+test("another voice of the same model is added to it", async () => {
+  const s = createDeviceSpeaker();
+  s.prepare!("mesm-edwin");
+  s.prepare!("mesm-hadley");   // chosen while the first one is on its way
+  await withStatus(s, "Ready: mesm-tts");
+  await s.clip("Hello.", "mesm-hadley", {});
+  expect(FakeWorker.made).toHaveLength(1);
+  expect(FakeWorker.made[0].asked.map((a) => a.voice)).toEqual(["mesm-edwin", "mesm-hadley", "mesm-hadley"]);
+});
+
+test("a model chosen while another is still on its way is the one that reads", async () => {
+  const s = createDeviceSpeaker();
+  s.prepare!("kale-jack");
+  s.prepare!("mesm-edwin");
+  await withStatus(s, "Ready: mesm-tts");
+  await new Promise((r) => setTimeout(r, 20));
+  expect(s.status!()).toContain("Ready: mesm-tts");
+  expect(FakeWorker.made.filter((w) => !w.gone)).toHaveLength(1);
+});
+
+test("a model that could not start does not stand in the way of another", async () => {
+  const s = createDeviceSpeaker();
+  online = false;
+  s.prepare!("kale-jack");
+  await withStatus(s, "Could not");
+  online = true;
+  s.prepare!("mesm-edwin");
+  await withStatus(s, "Ready: mesm-tts");
+  await s.clip("Hello.", "mesm-edwin", {});
+});
+
+test("a question with a word that the voice cannot say is refused, and the model goes on", async () => {
+  const s = createDeviceSpeaker();
+  s.prepare!("mesm-edwin");
+  await withStatus(s, "Ready: mesm-tts");
+  FakeWorker.fail = "unread";
+  await expect(s.clip("Xqzt.", "mesm-edwin", {})).rejects.toMatchObject({ code: "unread" });
+  FakeWorker.fail = "";
+  await s.clip("Hello.", "mesm-edwin", {});
+  expect(FakeWorker.made).toHaveLength(1);
+});
+
+test("the sounds of our own words, with their plurals and without their accents", () => {
+  expect(soundsOf("Lorig")).toBe("lˈOɹɪɡ");
+  expect(soundsOf("engagers")).toBe("ɛnɡˈAʤəɹz");
+  expect(soundsOf("pratyaks\u0323a")).toBe(soundsOf("pratyakṣa"));
+  expect(soundsOf("rupa")).toBe(soundsOf("rūpa"));
+  expect(soundsOf("table")).toBeNull();
+  expect(kaleWords(true)).toContain("pratyaksa\t");
+  expect(kaleWords(true)).toContain("engager\tɛnɡˈeɪdʒə\n");
+});
+
+test("a text is cut into sentences, and a long one at a pause", () => {
+  expect(sentencesOf("Sound and product. What is the relation?")).toEqual(["Sound and product.", "What is the relation?"]);
+  expect(sayable("An eliminative-engaging mind, a non-existent")).toBe("An eliminative engaging mind, a non-existent");
+  const long = Array(30).fill("wˈʌn tˈu θɹˈi fˈɔɹ").join(", ");
+  expect(pieces(long).length).toBeGreaterThan(1);
+  expect(pieces(long).every((p) => p.length <= 500)).toBe(true);
+  expect(pieces(long).join(" ")).toBe(long);
 });

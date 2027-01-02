@@ -131,23 +131,26 @@ export type Tutor = (request: TutorRequest, options?: TutorOptions) => Promise<T
  */
 export type Known = (request: KnownRequest, options?: { signal?: AbortSignal }) => Promise<KnownFact[]>;
 
+/** One voice of a `Speaker`. `group`: the heading it is listed under, where the voices come from more than one model. */
+export interface SpeakerVoice { id: string; name: string; group?: string }
+
 /**
  * The `speak` capability: the app's server reads a sentence aloud with a natural voice (POST /api/speak, docs/SERVER.md "Reading aloud"). The place has it only when its
  * server says it can and this device has the Magic Key; the page then offers the voices and falls back to the device's own voice when a clip cannot be made.
  */
 export interface Speaker {
   /** the voices the server reads with, as the list shows them; the first is the default */
-  voices: { id: string; name: string }[];
+  voices: SpeakerVoice[];
   /** the audio of `text` read by `voice` (one of `voices`). Rejects with an error that has a `code` (`rate_limited` when the day's limit is used, with `resetsAt`; `unavailable`; `offline`; `cancelled`). */
   clip(text: string, voice: string, options?: { signal?: AbortSignal; ahead?: boolean }): Promise<Blob>;
   /** a clip asked for `ahead` (for a question that is not on screen yet) is waited for now: it goes before the others, until `signal` says that the reading was cut off. Only voices that make one clip at a time have it. */
   hurry?(text: string, voice: string, signal?: AbortSignal): void;
   /** these voices were switched off: whatever is still being made is given up, and what was downloaded stays */
   rest?(): void;
-  /** true for voices made on this device (platform.deviceVoice): nothing is sent anywhere once the model is downloaded. A clip asked for before then rejects with `loading`. */
+  /** true for voices made on this device (platform.deviceVoice): nothing is sent anywhere once the model is downloaded. A clip asked for before then rejects with `loading`, and one with a word that the voice cannot say with `unread`. */
   local?: boolean;
-  /** starts getting the voices ready (the model's download) without reading anything */
-  prepare?(): void;
+  /** starts getting `voice` (or the default one) ready, with the download of its model, without reading anything */
+  prepare?(voice?: string): void;
   /** where getting the voices ready stands, in plain words for Settings ("" before it started) */
   status?(): string;
   /** calls `tell` whenever `status` changes; returns the way to stop */
