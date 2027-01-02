@@ -190,6 +190,7 @@ function endReading(){
 
 // Called at the end of every render (shell/render.js).
 export function voiceAfterRender(){
+  if(!state.sessOpen) state.voice.sampleDue=false;      // the options were closed: the sample that waited there is not wanted any more
   if(!enabled()) return;
   syncSoon(); snapSync();
   armVoice();                   // an exercise may have its own Read aloud switch (per-exercise.ts): the first tap starts the player whichever one it was
