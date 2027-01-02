@@ -751,6 +751,7 @@ test("a term is introduced before it is asked about: everyday questions first, t
   expect(stageTerms(rix, 2)).toEqual(["col", "shape", "vis"]);
   expect(stageTerms(rix, 3)).toEqual(["snd", "odr", "tst", "tng"]);
   expect(stageTerms(rix, 4), "a division right after its parent").toEqual(["elem", "earth", "water", "fire", "wind", "arisen"]);
+  expect(stageTerms(rix, 5), "all three divisions of functional thing with it (form came at stage 1), and person after the one it falls under").toEqual(["exist", "ft", "perm", "cons", "nonas", "pers"]);
   expect(stageTerms(rix, 7), "cause and effect: two more names of functional things").toEqual(["ft:Cause", "ft:Effect"]);
   // a term taught of one thing at a time (direct cause: of this clay pot, of this smoke) has one stop, where the first category that applies it stands
   const OF = ["of:Direct cause", "of:Indirect cause", "of:Direct effect", "of:Indirect effect", "of:Substantial cause", "of:Cooperative condition"];
@@ -1340,7 +1341,7 @@ test("the draws lean to the open terms: the highest stage's share goes to them, 
   }
   expect(placed).toBeGreaterThan(30);
   expect(color / placed, "Categories: the things of the highest stage ask about Color").toBeGreaterThan(0.9);
-});
+}, 15_000); // 1,800 draws on the open data: two seconds here, over five on a busy machine
 
 test("a new exercise starts with review: a quarter of its questions new at the highest stage until its first run of five right, then half", () => {
   expect(newShare(undefined)).toBe(START_SHARE);
@@ -1457,6 +1458,22 @@ test("the real data: a category opens at its stage and stays open; a person or w
   expect(itemOn(rix, dog, "form", "animal", [5]), "its own stage is off").toBe(false);
   expect(itemKnown(rix, dog, "form", "animal", [5])).toBe(true);
   expect(itemOn(rix, joy, "form", "emotion", [0, 1])).toBe(true);
+});
+
+test("the real data: the third division of functional thing opens at stage 5 with plain things in it, and a learner past that stage meets it next", () => {
+  const at5 = realPool.filter((e) => e.a !== e.b && (e.a === "nonas" || e.b === "nonas") && pairStage(rix, e.a, e.b, upToStage(12)) === 5).map((e) => (e.a === "nonas" ? e.b : e.a));
+  for (const c of ["ft", "form", "cons", "pers", "perm", "exist", "animal", "human", "wooden"]) expect(at5, c).toContain(c);
+  // a time is one and is no person (Perdue 1992, p. 374), which gives the pair with persons its third cell
+  for (const n of ["a day", "a year"]) expect(real.items.find((i) => i.n === n), n).toMatchObject({ t: "Non-associated compositional factor", st: 5, c: ["exist", "ft", "nonas", "hid"] });
+  const p = pairOf(rix, "nonas", "pers", "non-associated compositional factors", "persons", seeded(1), () => 0);
+  expect(p.relation).toBe("3ba");
+  expect(judgeText(rix, p, "anb", "a year")?.v).toBe("ok");
+  expect(judgeText(rix, p, "both", "a dog")?.v).toBe("ok");
+  // every other term up to stage 8 met and settled: the one that moved below comes first
+  let it = freshIntro();
+  for (let s = 1; s <= 8; s++) for (const id of stageTerms(rix, s)) if (id !== "nonas") it = stopShown(it, id, "2026-12-27T00:00:00.000Z");
+  it = { ...it, next: 0, terms: Object.fromEntries(Object.entries(it.terms).map(([k, t]) => [k, { ...t, box: 3 }])) };
+  expect(nextStop(rix, it, upToStage(8))).toEqual({ cat: "nonas", why: "new" });
 });
 
 test("the real data: a pair is new at the stage where both categories are open and a thing the learner knows fills every cell", () => {
