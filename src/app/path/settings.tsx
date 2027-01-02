@@ -16,6 +16,7 @@ import { setLang } from "../shell/session.js";
 import { LANGS, NAME_LANGS } from "../../domain/languages.ts";
 import { languagesOn } from "./terms.tsx";
 import { setSounds } from "../sound/play.ts";
+import { challengesAvailable, setChallengesOn } from "../practice/challenge.ts";
 import { naturalAvailable, naturalNote, naturalOn, setNatural, setOn as setVoiceOn, voiceAvailable, voiceNote, voiceOn } from "../shell/voice.js";
 import { DEFAULT_LOOK, currentLook, lookLine, pastedLook, setLook, storedLook } from "./look.ts";
 import { localAvailable, localNote, localOn, setLocal } from "../shell/voice.js";
@@ -207,6 +208,7 @@ function Sections() {
       {voiceAvailable() ? <Line title="Answer by voice" sub={voiceNote()} sw={{ on: voiceOn(), toggle: () => setVoiceOn(!voiceOn()) }} /> : null}
       {localAvailable() ? <Line title="Voice on this device" sub={localNote()} sw={{ on: localOn(), toggle: () => setLocal(!localOn()) }} /> : null}
       {naturalAvailable() ? <Line title="Natural voices" sub={naturalNote()} sw={{ on: naturalOn(), toggle: () => setNatural(!naturalOn()) }} /> : null}
+      {challengesAvailable() ? <Line title="Challenges" sub="Tasks that everyone gets, from a class or a practice session, with their own stop on the roadmap" sw={{ on: state.chalOn, toggle: () => setChallengesOn(!state.chalOn) }} /> : null}
       <Line title="The lab's settings" sub={labOwn() ? "this device's own" : "the defaults"} go={() => open("lab")} />
     </Group> : null}
     {state.about ? <Group name="About">

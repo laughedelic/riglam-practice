@@ -30,5 +30,5 @@ export function statusOf(U){
 // the chip never opens by itself; its sign (statusOf) says whether the answers agree ("…" while running, "≠" when models differ from each other or from you, "=" when all agree)
 export function quorumShown(){
   const U=state.ui;
-  return !!(U&&U.checked&&quorumChip());
+  return !!(U&&U.checked&&!U.inst&&!U.syllogism&&quorumChip());     // Find an instance and Syllogisms have no examples for Quorum to decide: one model checks and explains them
 }

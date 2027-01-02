@@ -21,11 +21,12 @@ export interface NoteCtx { p: unknown; accepted: (f: unknown) => boolean }
  * A text of the tutor, a paragraph a line: a line on an example as the page words it ("Take a pot: ..."), a line with a heading in bold. `ctx`
  * reads a stored note against its own answer (Review); `where` marks the terms it names, so that their definitions open under it.
  */
-export function TutorText({ text, ctx, where }: { text: string; ctx?: NoteCtx; where?: string }) {
+/** `plain`: the text is not about a pair (Find an instance), so a line such as "Both: ..." is shown as written and never read against the pair on screen. */
+export function TutorText({ text, ctx, where, plain = false }: { text: string; ctx?: NoteCtx; where?: string; plain?: boolean }) {
   const seen = new Set<string>(), out: ComponentChildren[] = [];
   const say = (t: string, w: string) => where ? <TermText text={t} where={w} seen={seen} /> : t;
   String(text || "").split("\n").map((s) => s.trim()).filter(Boolean).forEach((ln0, i) => {
-    const w = (where || "") + i, f = parseFactLine(ln0);
+    const w = (where || "") + i, f = plain ? null : parseFactLine(ln0);
     if (f) { out.push(<p class="whyt"><b>{f.label}:</b> {say(ctx ? factTextIn(f, ctx) : factText(f), w)}</p>); if (where) out.push(<DefCard where={w} />); return; }
     const ln = ln0.replace(/^[-•*]\s*/, "").replace(/\*\*/g, "").replace(VERDICT_RE, "").trim(); if (!ln) return;
     const m = ln.match(/^([A-Za-z][A-Za-z0-9 ,'’-]{0,28}):\s+(.*)$/);
@@ -70,7 +71,7 @@ export function FlagEditor({ where }: { where: string }) {
 }
 /** The flag on the tutor's explanation of the answer on screen, or on its note on a case (`cell`, with its words), as ai/flags.js makes them. */
 export function explainCase(content: string, cell?: string, label?: string, thing?: string): FlagCase | null {
-  if (!state.db || !state.ui || state.ui.syllogism || !state.cur || !state.cur.p || !content) return null;
+  if (!state.db || !state.ui || state.ui.syllogism || !state.cur || !(state.cur.p || state.ui.inst) || !content) return null;
   return cell ? aiCase("explain", "Claude’s note on " + label, content, cell, undefined, thing) : aiCase("explain", "Claude’s explanation", content, null);
 }
 

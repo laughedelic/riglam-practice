@@ -149,7 +149,7 @@ describe("POST /api/tutor: what is asked", () => {
 
   it("refuses a body that is not JSON", () => refused("{nope", 400, "bad_request"));
   it("refuses an unknown kind", () => refused(ask({ kind: "grade" }), 400, "bad_request"));
-  it("refuses more than two categories", () => refused(ask({ cats: ["a", "b", "c"] }), 400, "bad_request"));
+  it("refuses more than three categories (a set of Find an instance has up to three)", () => refused(ask({ cats: ["a", "b", "c", "d"] }), 400, "bad_request"));
   it("refuses a conversation that does not end with the learner", () => refused(ask({ turns: [{ role: "user", content: "a" }, { role: "assistant", content: "b" }] }), 400, "bad_request"));
   it("refuses an empty turn", () => refused(ask({ turns: [{ role: "user", content: "  " }] }), 400, "bad_request"));
   it("refuses too many turns", () => refused(ask({ turns: Array.from({ length: LIMITS.turns + 1 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: "x" })) }), 413, "prompt_too_large"));

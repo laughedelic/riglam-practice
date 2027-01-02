@@ -90,3 +90,12 @@ test("Stop while the call waits is a cancel, also in the failure modes", async (
     expect(err.text, String(mode)).toBe("");
   }
 });
+
+test("Find an instance: a check has a verdict line for each category of the card; an explanation has the lines without verdicts", async () => {
+  const card = "You are a terse debate tutor.\n\nThis is the Find an instance mode. ...\nCARD (from the reference's term data; the categories in the order shown):\n[{\"label\":\"red things\"},{\"label\":\"round things\"}]\nApp verdict: not settled.";
+  const check = await done(devSample()([{ role: "user", content: `${card}\n\nJudge this answer: the app cannot place the learner's thing in every category.` }]));
+  expect(check.text.split("\n").filter((l) => /=>\s*(yes|no|unsure)$/.test(l)).map((l) => l.split(":")[0])).toEqual(["Red things", "Round things"]);
+  const explain = await done(devSample()([{ role: "user", content: `${card}\n\nExplain this answer. The app has settled it.` }]));
+  expect(explain.text).toMatch(/^Red things:/m);
+  expect(explain.text).not.toMatch(/=>/);
+});

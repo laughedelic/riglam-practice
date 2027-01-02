@@ -1,0 +1,20 @@
+name: Staging trigger
+
+# Tells the Staging workflow (staging.yml) that a pull request changed. GitHub blocks `pull_request_target` in public repositories by
+# default since 2 December 2026, so the rebuild cannot listen to the pull request itself any more: this workflow does, with no token
+# and no code of the pull request run, and its completion starts staging.yml through `workflow_run`, which runs main's file with the
+# write token. It needs nothing from the event: every rebuild reads the open pull requests afresh.
+
+on:
+  pull_request:
+    types: [labeled, unlabeled, synchronize, reopened, closed, edited]
+
+permissions: {}
+
+jobs:
+  notify:
+    name: Ask for a staging rebuild
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo "Pull request ${{ github.event.pull_request.number }} ${{ github.event.action }}; the Staging workflow rebuilds next."

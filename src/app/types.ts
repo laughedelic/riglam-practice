@@ -23,6 +23,7 @@ import type { Rig } from "./sound/courtyard.ts";
 import type { Trail } from "./practice/trail.ts";
 import type { GivenState } from "./practice/given.ts";
 import type { DailyDone, DailyOptions, DailyRun } from "./practice/daily.ts";
+import type { ChallengeNow } from "./practice/challenge.ts";
 
 export type { Pair, PoolEntry, Verdict };
 
@@ -78,6 +79,8 @@ export interface AnswerDoc {
   /** the tutor's explanation, kept with the answer */
   explain?: string;
   verifiedAt?: string;
+  /** the answer to a given question set apart from the progression (a challenge's: practice/given.ts): kept in Review, no part of a run */
+  apart?: boolean;
 }
 export type DebateDoc = AnswerDoc & { mode: "debate"; qs: QuestionDoc[] };
 
@@ -95,10 +98,18 @@ export interface InstanceDoc {
   said: string | null;
   /** the thing as the data names it (a practice item or a reference example); absent when the data does not know it */
   thing?: string;
-  /** right, wrong, or "pend": a thing the data cannot place in every category */
+  /** right, wrong, or "pend": a thing the data cannot place in every category (and Claude has not, or has left a category open) */
   grade: "ok" | "bad" | "pend";
+  /** "claude": Claude judged the categories the data left open, and `grade` is the verdict with Claude's rows (`rows`: each category's answer then, null for one left open) */
+  by?: "claude";
+  rows?: { cat: string; answer: boolean | null; by?: "claude" }[];
   /** Sprint: the time ran out, and what was written stood */
   timeout?: boolean;
+  /** Claude's explanation, and when Claude's verdict came */
+  explain?: string;
+  verifiedAt?: string;
+  /** when Claude's explanation was last saved, so an export that carries it wins over a copy without it (store/transfer.ts, stampOf) */
+  updatedAt?: string;
   at: string;
 }
 
@@ -512,6 +523,22 @@ export interface State {
   dailyOptions: DailyOptions | null;
   /** what the roadmap last said of the size of a session (`dailySize`), or null before it said anything */
   dailySaid: string | null;
+  /** the Challenges switch of Experiments (`rd-challenge-on`): off in the real app, on in a Preview */
+  chalOn: boolean;
+  /** reads the challenges the platform holds again (the switch was turned), or null where the platform has none to give */
+  chalLoad: (() => Promise<void>) | null;
+  /** the challenges that everyone gets, as this device has them, by their day (practice/challenge.ts); none: there are none, their switch is off, or this device has no Magic Key */
+  chals: ChallengeNow[];
+  /** the challenges' page stands in for Review (path/challenge.tsx) */
+  chalPage: boolean;
+  /** the id of the challenge open on their page, or null: the latest that waits */
+  chalOpen: string | null;
+  /** the ids of the done challenges brought back from behind the top of their page, until it is opened anew */
+  chalOut: string[];
+  /** the id of the challenge that is done and falls behind the top of their page, while it goes */
+  chalFall: string | null;
+  /** asks the platform to look for another challenge (the roadmap opened), or null where it cannot */
+  chalLook: (() => void) | null;
   relSession: NegResult[];
   /** when the learner last answered the offer of a negation step (a time, `rd-neg-offer`): only answers after it count towards the next offer */
   negOfferAt: string;

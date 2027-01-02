@@ -82,6 +82,8 @@ export function catByLabel(ix: DataIndex, l: unknown): string | null {
   return ix.LABELIDX[k] || ix.LABELIDX[k.replace(/s$/, "")] || ix.LABELIDX[k + "s"] || null;
 }
 export function pairCats(ix: DataIndex, p: PairLike): [string, string] | [null, null] {
+  // a pair that came with its answer has no categories, also where its words happen to be labels the data has: that answer grades it, not the data
+  if (p.carried) return [null, null];
   const a = p.catA || catByLabel(ix, p.a), b = p.catB || catByLabel(ix, p.b);
   return a && b && a !== b ? [a, b] : [null, null];
 }

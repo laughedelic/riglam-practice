@@ -15,10 +15,11 @@ import { startStops } from "./practice/stops.ts";
 import { closeGiven, givenAside, givenLine, givenNow, givenShown, openGiven, resumeGiven } from "./practice/given.ts";
 import { givenQuestion } from "../domain/given.ts";
 import { dailyEnded, dailyOptions, dailyShown, dailyToday, leaveDaily, moreDaily, startDaily } from "./practice/daily.ts";
+import { CHALLENGE_ON, challengeKeptElsewhere, challengePageOn, challengePast, challengeShown, challengeStop, challengeTimeline, challengeView, loadChallenge, openChallenge, openItem, setChallenges, showChallenge } from "./practice/challenge.ts";
 import { watchProgress } from "./practice/progress.ts";
 import { signature } from "../ui/account";
 import { setDefLang } from "./shell/session.js";
-import { openKey } from "./shell/options.js";
+import { openKey, toggleOpts } from "./shell/options.js";
 import { render } from "./shell/render.js";
 import { startFirst } from "./shell/tabs.js";
 import { setStages } from "./shell/stages.js";
@@ -45,6 +46,9 @@ export function startApp(platform){
   // The natural voices of the server are on trial too (Experiments): the same default
   let nat=null; try{ nat=localStorage.getItem("rd-voice-natural"); }catch(e){}
   state.voice.natural=voiceOn(nat,!!platform.preview);
+  // and the challenges that everyone gets
+  let chal=null; try{ chal=localStorage.getItem(CHALLENGE_ON); }catch(e){}
+  state.chalOn=voiceOn(chal,!!platform.preview);
   try{ state.voice.hush=localStorage.getItem("rd-voice-hush")==="1"; }catch(e){}
   // The voice on this device (a speech model it downloads once) is off until switched on, and then the natural voices are off
   try{ state.voice.local=localStorage.getItem("rd-voice-local")==="1"; }catch(e){}
@@ -81,6 +85,11 @@ async function bootSteps(platform){
   // (listening first, so that a copy that arrives while this reads is not missed)
   if(platform.onExamples) platform.onExamples(()=>{ loadExamples(platform).then(()=>{ if(state.mode!=="loading") render(); }); });   // the menu and Categories show what the examples allow
   await loadExamples(platform);
+  // the challenges that everyone gets arrive the same way, and change (practice/challenge.ts): the roadmap has their stop while there are any
+  if(platform.onChallenge) platform.onChallenge(()=>{ loadChallenge(platform); });
+  // another window of the app on this device kept how its challenges went
+  addEventListener("storage",e=>{ challengeKeptElsewhere(e.key); });
+  await loadChallenge(platform);
   await loadKnown(platform);
   try{ state.reports=platform.reports?await platform.reports():null; }catch(e){ state.reports=null; }
   state.withdrawLater=platform.withdrawReport||null;
@@ -139,6 +148,7 @@ async function rekey(platform){
   try{ state.tutor=platform.tutor?await platform.tutor():null; }catch(e){ state.tutor=null; }
   await loadSpeaker(platform);
   await loadExamples(platform);
+  await loadChallenge(platform);
   await loadKnown(platform);
   try{ state.reports=platform.reports?await platform.reports():null; }catch(e){ state.reports=null; }
   try{ setQuorumOffer(state.tutor&&platform.quorum?await platform.quorum():false); }catch(e){ setQuorumOffer(false); }
@@ -178,6 +188,11 @@ if(typeof window.__riglamTest==="function") window.__riglamTest({get cur(){retur
   // the kept answers of Relations and of the exercises kept with them: a spec adds one to stand for an earlier miss
   get answers(){return state.answers},
   // the storage the app was started with: a spec takes it away (null) to stand for a device that has none
-  get db(){return state.db},set db(v){state.db=v}});
+  get db(){return state.db},set db(v){state.db=v},
+  // Settings over whatever page is in front, and closed again (shell/options.js)
+  toggleOpts,
+  // the challenges (practice/challenge.ts): what the page has of them, a way to give them without a server, their page, its timeline and their questions
+  challenge:{get all(){return state.chals},get open(){return state.chalOpen},get fall(){return state.chalFall},view:challengeView,timeline:challengeTimeline,stop:challengeStop,set:setChallenges,show:showChallenge,
+    unfold:openChallenge,ask:openItem,past:challengePast,shown:challengeShown,page:challengePageOn}});
 }
 /* ---------- test hook (end) ---------- */

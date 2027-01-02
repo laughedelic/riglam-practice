@@ -52,6 +52,7 @@ export function flaggedPart(f: FlagRef, modelName: (id: string) => string = (id)
   if (f.part === "explain") {
     if (n === "rel") return "Claude’s note on the relation";
     if (isCell(n)) return "Claude’s note on " + (debate ? "Q" + (QCELL.indexOf(n) + 1) : CELL_NAME[n]);
+    if (n.startsWith("cat:")) return "Claude’s note on " + n.slice(4);     // Find an instance: a category of the set, by its label
     return "Claude’s explanation";
   }
   if (f.part === "chat") return "Claude’s answer in the chat";
